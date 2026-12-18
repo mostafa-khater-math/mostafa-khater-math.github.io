@@ -310,6 +310,20 @@ table.att th.lec .lecDate{display:block;font-size:9px;font-weight:600;color:#475
 table.att th.lec,table.att td.lec{width:38px;min-width:38px;max-width:38px}
 @media (max-width:430px){table.att th.lec,table.att td.lec{width:36px;min-width:36px;max-width:36px}}
 
+/* major column wide enough to read */
+table.att th.n,table.att td.n{width:30px;min-width:30px;max-width:30px}
+table.att th.maj,table.att td.maj{left:30px;width:150px;min-width:150px;max-width:150px}
+table.att th.nm,table.att td.nm{left:180px;width:84px;min-width:84px;max-width:84px}
+table.att th.id,table.att td.id{left:264px;width:84px;min-width:84px;max-width:84px}
+input.majIn{font-size:12.5px;padding:6px 4px}
+@media (max-width:430px){
+  table.att th.n,table.att td.n{width:26px;min-width:26px;max-width:26px}
+  table.att th.maj,table.att td.maj{left:26px;width:116px;min-width:116px;max-width:116px}
+  table.att th.nm,table.att td.nm{left:142px;width:64px;min-width:64px;max-width:64px}
+  table.att th.id,table.att td.id{left:206px;width:78px;min-width:78px;max-width:78px}
+  input.majIn{font-size:11.5px}
+}
+
 </style>
 </head>
 <body>
@@ -13021,24 +13035,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var NOTICE_AT = [3, 4, 5];
   function syncNotices(state) {
     state.notices = state.notices || [];
+    /* Records are only ever created when he raises a notice himself.
+       This only fills in the delivery fields on older entries. */
     state.notices.forEach(function (n) {
       if (n.delivered === undefined) { n.delivered = !!n.method && n.method !== 'raised'; n.deliveredAt = n.delivered ? n.at : null; }
-    });
-    var now = Date.now();
-    state.groups.forEach(function (g) {
-      var a = attendance(state, g.id);
-      a.rows.forEach(function (r) {
-        if (r.absent < 3) return;
-        var have = false;
-        state.notices.forEach(function (n) { if (n.groupId === g.id && String(n.code).toLowerCase() === String(r.code).toLowerCase() && n.absent === r.absent) have = true; });
-        if (have) return;
-        var nt = noticeFor(state, g.id, r.code, now);
-        state.notices.push({
-          id: uid('ntc'), groupId: g.id, code: r.code, at: now, absent: r.absent, attended: r.attended, marks: r.marks,
-          method: 'raised', delivered: false, deliveredAt: null, auto: true,
-          text: nt ? nt.sms : '', subject: nt ? nt.subject : ''
-        });
-      });
     });
     return state.notices.length;
   }
@@ -13610,7 +13610,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     nrows.push({ h: 8, cells: [C('')] });
     nrows.push({ h: 34, cells: ['#', 'Raised on', 'Raised at', 'Delivered on', 'Delivered at', 'Group', 'Name', 'ID', 'Absences', 'Attended', 'Marks /' + MAX_MARKS, 'Delivery', 'Notice text'].map(function (h) { return C(h, ST.head); }) });
     syncNotices(state);
-    var log2 = noticesAll(state), noticeCount = 0;
+    var log2 = noticesAll(state).filter(function (n) { return n.delivered !== false && n.method && n.method !== 'raised'; }), noticeCount = 0;
     log2.forEach(function (n) {
       var g = getGroup(state, n.groupId);
       var st = g ? findStudent(state, g.id, n.code) : null;
@@ -13789,7 +13789,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   var KEY = 'qr_attendance_v1';
   var GKEY = 'qr_attendance_lastgroup';
   var state = loadState();
-  var ui = { tab: 'setup', groupId: localStorage.getItem(GKEY) || null, sessionId: null, scanning: false, lastSeen: {}, stream: null, lastResult: null, editCode: null, lecEdit: null };
+  var ui = { tab: 'scan', groupId: localStorage.getItem(GKEY) || null, sessionId: null, scanning: false, lastSeen: {}, stream: null, lastResult: null, editCode: null, lecEdit: null, showNotices: false };
 
   function loadState() {
     var s = null;
@@ -13940,6 +13940,16 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
 
   /* ---------- scan ---------- */
   function viewScan(g) {
+    var lecOptions = '';
+    if (g) {
+      var haveLec = {};
+      L.sessionsOf(state, g.id).forEach(function (x) { haveLec[x.lec || L.lecOf(x)] = 1; });
+      var nextFree = 1;
+      while (haveLec[nextFree] && nextFree <= 16) nextFree++;
+      for (var li = 1; li <= L.LECTURES; li++) {
+        lecOptions += '<option value="' + li + '"' + (li === nextFree ? ' selected' : '') + '>Lecture ' + li + (haveLec[li] ? ' (exists)' : '') + '</option>';
+      }
+    }
     if (!g || !g.students.length) {
       return '<div class="card"><h2>Scan</h2><div class="hint">Add your students first, on the Students tab.</div></div>';
     }
@@ -13955,7 +13965,8 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       state.groups.map(function (x) { return '<option value="' + x.id + '"' + (x.id === g.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') +
       '</select></label>' +
       '<label class="f" style="flex:1;min-width:160px">Lecture<select data-change="session">' + (opts || '<option value="">No lecture yet</option>') + '</select></label>' +
-      '<label class="f" style="min-width:150px">Date of the new lecture<input type="date" id="newLecDate" value="' + L.todayYmd() + '"></label>' +
+      '<label class="f" style="min-width:120px">Lecture<select id="newLecNo">' + lecOptions + '</select></label>' +
+      '<label class="f" style="min-width:150px">Date<input type="date" id="newLecDate" value="' + L.todayYmd() + '"></label>' +
       '<button class="btn" data-act="new-session">Start this lecture</button>' +
       '</div>';
     if (ses) {
@@ -14140,20 +14151,20 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       alarm = '<div class="card alarm"><h2>Cannot sit the final exam: ' + flagged.length + ' student' + (flagged.length === 1 ? '' : 's') + '</h2>' +
         '<div class="muted">Three absences in the term. Every notice you issue is recorded with its date and the absence count at the time.</div>' +
         '<div class="row" style="margin:12px 0"><button class="btn" data-act="print-notices">Print all notices (' + flagged.length + ')</button>' +
-        '<button class="btn sec" data-act="copy-class">Copy class message (no names)</button></div>' +
+        '<button class="btn sec" data-act="copy-class">Copy class message (no names)</button>' +
+        '<button class="btn sec" data-act="toggle-notices">' + (ui.showNotices ? 'Hide students' : 'Show students (' + flagged.length + ')') + '</button></div>' +
         (L.classNotice(state, g.id) ? '<div class="classMsg">' + esc(L.classNotice(state, g.id).text) + '</div>' : '') +
-        '<div class="notices">' + flagged.map(function (r) {
+        (ui.showNotices ? '<div class="notices">' + flagged.map(function (r) {
           var st = L.findStudent(state, g.id, r.code) || {};
-          var hist = L.noticesOf(state, g.id, r.code);
+          var hist = L.noticesOf(state, g.id, r.code).filter(function (n) { return n.delivered !== false && n.method !== 'raised'; });
           var cur = null;
           hist.forEach(function (n) { if (n.absent === r.absent) cur = n; });
           return '<div class="noticeRow">' +
             '<div class="noticeWho"><b>' + esc(r.name) + '</b> <span class="mono small">' + esc(r.code) + '</span>' +
             '<div class="small">attended ' + r.attended + ' of ' + r.recorded + ' lectures held &middot; ' + r.absent + ' absences &middot; marks ' + r.marks + ' / ' + r.marksAvailable + ' so far' + (st.phone ? ' &middot; ' + esc(st.phone) : ' &middot; no phone saved') + '</div>' +
-            (cur && cur.delivered ? '<div class="small tag">notice sent ' + L.longDate(cur.deliveredAt) + ' ' + L.hm(cur.deliveredAt) + ' at ' + cur.absent + ' absences (' + esc(cur.method) + ')</div>'
-                  : (cur ? '<div class="small tag warn">notice raised ' + L.longDate(cur.at) + ' at ' + cur.absent + ' absences, not sent yet</div>'
-                         : '<div class="small tag warn">no notice raised yet</div>')) +
-            (hist.length > 1 ? '<div class="small">' + hist.length + ' entries in this student\u2019s notice log</div>' : '') +
+            (cur ? '<div class="small tag">notice sent ' + L.longDate(cur.deliveredAt || cur.at) + ' at ' + cur.absent + ' absences (' + esc(cur.method) + ')</div>'
+                 : '<div class="small tag warn">no notice sent yet</div>') +
+            (hist.length > 1 ? '<div class="small">' + hist.length + ' notices in this student\u2019s log</div>' : '') +
             '</div>' +
             '<div class="noticeBtns">' +
             (st.phone ? '<button class="btn" data-act="notice-sms" data-code="' + esc(r.code) + '">Message</button>'
@@ -14162,7 +14173,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
             '<button class="btn sec" data-act="notice-print" data-code="' + esc(r.code) + '">Print</button>' +
             '<button class="btn sec" data-act="notice-hand" data-code="' + esc(r.code) + '">Handed over</button>' +
             '</div></div>';
-        }).join('') + '</div></div>';
+        }).join('') + '</div>' : '') + '</div>';
     } else {
       alarm = '<div class="card"><h2>Cannot sit the final exam</h2><div class="muted">Nobody has three absences yet.</div></div>';
     }
@@ -14231,7 +14242,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     var maxLec = 0; a.sessions.forEach(function (x) { var k = x.lec || L.lecOf(x); if (k > maxLec) maxLec = k; });
     for (var li = 1; li <= maxLec; li++) termDatesText += (byLecH[li] && byLecH[li].date ? byLecH[li].date : '') + '\n';
     termDatesText = termDatesText.replace(/\n$/, '');
-    var ses = '<div class="card"><h2>Lectures</h2><table><thead><tr><th>L#</th><th>Date</th><th>Name</th><th class="num">Present</th><th class="num">Held</th><th></th></tr></thead><tbody>' +
+    var ses = '<div class="card"><h2>Lectures</h2><div class="gridwrap" style="max-height:60vh"><table><thead><tr><th>L#</th><th>Date</th><th>Name</th><th class="num">Present</th><th class="num">Held</th><th></th></tr></thead><tbody>' +
       a.sessions.map(function (s) {
         var cnt = L.firstScans(state, s.id).length;
         return '<tr><td class="num"><input type="number" min="1" max="60" value="' + esc(s.lec || '') + '" data-act="ses-lec" data-id="' + s.id + '" style="padding:4px 6px;width:64px"></td>' +
@@ -14241,7 +14252,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
           '<td class="num"><label class="heldBox" title="Count this lecture as held even without scans"><input type="checkbox" data-act="ses-held" data-id="' + s.id + '"' + ((s.held || L.firstScans(state, s.id).length) ? ' checked' : '') + '> held</label></td>' +
           '<td class="num" style="white-space:nowrap"><button class="btn sec" style="padding:4px 8px;font-size:12px" data-act="open-session" data-id="' + s.id + '">open</button> ' +
           '<button class="btn danger" style="padding:4px 8px;font-size:12px" data-act="del-session" data-id="' + s.id + '">delete</button></td></tr>';
-      }).join('') + '</tbody></table><div class="muted" style="margin-top:8px">L# is which lecture of the term it is. Change it to move a lecture into another column.</div></div>';
+      }).join('') + '</tbody></table></div><div class="muted" style="margin-top:8px">L# is which lecture of the term it is. Change it to move a lecture into another column.</div></div>';
 
     if (typeof viewRecords._lastFlagged === 'number' && flagged.length !== viewRecords._lastFlagged && flagged.length > 0) pulseAlarm = true;
     viewRecords._lastFlagged = flagged.length;
@@ -14566,6 +14577,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       printStatement(g, el.getAttribute('data-code'));
       return;
     }
+    if (name === 'toggle-notices') { ui.showNotices = !ui.showNotices; render(); return; }
     if (name === 'copy-class') {
       if (!g) return;
       var cn = L.classNotice(state, g.id);
@@ -14610,21 +14622,26 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       if (!g) return;
       var fl = L.flagged(L.attendance(state, g.id));
       if (!fl.length) { toast('Nobody has three absences.', 2500); return; }
+      if (!confirm('This prints a written warning for ' + fl.length + ' student' + (fl.length === 1 ? '' : 's') + ' and records ' + fl.length + ' notice' + (fl.length === 1 ? '' : 's') + ' in the log. Continue?')) return;
       fl.forEach(function (r) { L.markNoticeDelivered(state, g.id, r.code, 'printed', Date.now()); });
       save(); printNotices(g, fl); render(); return;
     }
     if (name === 'print-qr') { printCards(g); return; }
     if (name === 'new-session') {
       if (!g) { toast('Create a group first.', 2500); return; }
-      var todays = L.sessionsOf(state, g.id).filter(function (x) { return x.date === L.todayYmd(); });
-      if (todays.length) {
-        var lastToday = todays[todays.length - 1];
-        if (!confirm('Today already has ' + (todays.length === 1 ? 'a lecture' : todays.length + ' lectures') + ' (' + lastToday.label + '). Create another lecture for today?')) {
-          ui.sessionId = lastToday.id; ui.tab = 'scan'; render(); return;
-        }
+      var wantNo = parseInt((($('newLecNo') || {}).value || '0'), 10);
+      if (!wantNo) { toast('Choose which lecture this is first.', 3000); return; }
+      var existing = null;
+      L.sessionsOf(state, g.id).forEach(function (x) { if (!existing && (x.lec || L.lecOf(x)) === wantNo) existing = x; });
+      if (existing) {
+        ui.sessionId = existing.id; ui.tab = 'scan'; render();
+        toast('Lecture ' + wantNo + ' already exists (' + (existing.date || 'no date') + '). Opened it.', 3500);
+        return;
       }
-      var chosenDate = (($('newLecDate') || {}).value || L.todayYmd());
-      var s = L.addSession(state, g.id, chosenDate, L.nextLabel(state, g.id));
+      var chosenDate = (($('newLecDate') || {}).value || '');
+      if (!chosenDate) { toast('Choose the date of this lecture first.', 3000); return; }
+      var s = L.addSession(state, g.id, chosenDate, 'Lecture ' + wantNo);
+      s.lec = wantNo;
       ui.sessionId = s.id; save();
       ui.tab = 'scan';
       render(); toast('Opened ' + s.label + ' · ' + s.date, 2500); return;
