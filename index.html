@@ -67,7 +67,7 @@ tr.notallowed td.stat{color:var(--bad);font-weight:700}
 .qrcard .cd{font-size:11px;color:#444;font-family:ui-monospace,monospace}
 .qrpage h4{font-size:12px;color:#444;margin:0 0 8px}
 @media print{
-  @page{size:A4;margin:10mm}
+  @page{size:A4;margin:12mm}
   body{background:#fff}
   header,nav,main{display:none!important}
   #printArea{display:block!important}
@@ -126,10 +126,11 @@ button.btn.tiny{min-height:32px;padding:4px 10px;font-size:12px}
 .tag.warn{color:var(--warn);font-weight:600}
 ul.hist{margin:6px 0 0;padding-left:18px;font-size:13px;color:#333}
 ul.hist li{margin:2px 0}
-.letterPage{page-break-after:always;padding:0 4mm;font-size:12pt;line-height:1.5;max-width:172mm;color:#000}
-.letterPage p{margin:0 0 6px}
-.letterPage .gap{height:10px}
-.letterPage .tiny{font-size:9pt;color:#555;margin-top:22px}
+.letterPage{page-break-after:always;padding:0 2mm;font-size:10pt;line-height:1.32;max-width:176mm;color:#000}
+.letterPage p{margin:0 0 3px}
+.letterPage p.kv{margin:0;font-size:9.5pt}
+.letterPage .gap{height:4px}
+.letterPage .tiny{font-size:8pt;color:#555;margin-top:8px}
 .small{font-size:12px}
 @media(max-width:760px){
   nav{position:fixed;bottom:0;left:0;right:0;top:auto;border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -1px 8px rgba(16,24,40,.08);padding-bottom:env(safe-area-inset-bottom);z-index:40}
@@ -137,13 +138,15 @@ ul.hist li{margin:2px 0}
   #toast{bottom:92px}
 }
 .classMsg{background:#fff;border:1px solid #f3c4c4;border-radius:10px;padding:10px;font-size:13px;color:#333;margin:0 0 10px}
-table.ack{border-collapse:collapse;margin-top:10px;width:100%}
-table.ack td{padding:10px 0;font-size:11pt}
+table.ack{border-collapse:collapse;margin-top:8px;width:100%}
+table.ack td{padding:6px 6px 0 0;font-size:9pt}
 table.stmt{border-collapse:collapse;width:100%;font-size:10pt}
 table.stmt th,table.stmt td{border:1px solid #bbb;padding:4px 6px;text-align:left}
 table.stmt td.yes{color:#0f7b3f;font-weight:700}
 table.stmt td.no{color:#b3261e;font-weight:700}
 .letterPage .h1{font-size:13pt;font-weight:700;margin-bottom:2px}
+
+@media print{.letterPage{page-break-after:always;font-size:9.5pt;line-height:1.28}.letterPage:last-child{page-break-after:auto}}
 
 </style>
 </head>
@@ -12747,10 +12750,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var zhList = missed.map(function (m) { return '\u7b2c' + m.lec + '\u8bb2\uff08' + m.date + '\uff09'; }).join('\u3001');
     var subject = 'Attendance warning / \u8003\u52e4\u8b66\u544a: ' + (set.course || g.name) + ' - ' + who;
     var sms = 'Attendance warning - ' + (set.course ? set.course + ' ' : '') + '(' + g.name + '). ' + who + ' (' + row.code + '): ' +
-      row.absent + ' absences in the ' + row.recorded + ' lectures held so far, so you may not sit the final exam. Missed: ' + (enList || 'none recorded') +
+      'attended ' + row.attended + ' of the ' + row.recorded + ' lectures held so far, ' + row.absent + ' absences, so you may not sit the final exam. Missed: ' + (enList || 'none recorded') +
       '. Please contact me this week.' + (set.teacher ? ' ' + set.teacher : '') + '\n' +
-      '\u3010\u8003\u52e4\u8b66\u544a\u3011' + who + '\uff08\u5b66\u53f7 ' + row.code + '\uff09\uff1a\u5df2\u4e0a\u8bfe ' + row.recorded + ' \u8bb2\u4e2d\u7f3a\u5e2d ' +
-      row.absent + '\u8bb2\uff0c\u5df2\u4e0d\u80fd\u53c2\u52a0\u671f\u672b\u8003\u8bd5\u3002\u7f3a\u8bfe\uff1a' + (zhList || '\u65e0\u8bb0\u5f55') +
+      '\u3010\u8003\u52e4\u8b66\u544a\u3011' + who + '\uff08\u5b66\u53f7 ' + row.code + '\uff09\uff1a\u5df2\u4e0a\u8bfe ' + row.recorded + ' \u8bb2\u4e2d\u51fa\u52e4 ' +
+      row.attended + ' \u8bb2\u3001\u7f3a\u5e2d ' + row.absent + ' \u8bb2\uff0c\u5df2\u4e0d\u80fd\u53c2\u52a0\u671f\u672b\u8003\u8bd5\u3002\u7f3a\u8bfe\uff1a' + (zhList || '\u65e0\u8bb0\u5f55') +
       '\u3002\u8bf7\u5728\u4e00\u5468\u5185\u4e0e\u6211\u8054\u7cfb\u3002' + (set.teacher ? ' ' + set.teacher : '');
 
     var letter = [];
@@ -12766,9 +12769,10 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     letter.push('');
     letter.push('Dear ' + who + ',');
     letter.push('');
-    letter.push('Our attendance records show that you have been absent from ' + row.absent + ' of the ' + row.recorded +
-      ' lectures held so far in this course. You have attended ' + row.attended + ', which is ' + row.marks + ' of ' +
-      row.marksAvailable + ' attendance marks available so far (the term total is ' + MAX_MARKS + ').');
+    letter.push('Our attendance records show that you have attended ' + row.attended + ' of the ' + row.recorded +
+      ' lectures held so far in this course, which is ' + row.marks + ' of ' + row.marksAvailable +
+      ' attendance marks available so far (the term total is ' + MAX_MARKS + '). You have ' + row.absent +
+      ' absences from those ' + row.recorded + ' lectures.');
     letter.push('');
     letter.push('Lectures missed: ' + (enList || 'none recorded'));
     letter.push('');
@@ -12793,9 +12797,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     letter.push('');
     letter.push(who + ' \u540c\u5b66\uff1a');
     letter.push('');
-    letter.push('\u672c\u8bfe\u7a0b\u76ee\u524d\u5df2\u4e0a\u8bfe ' + row.recorded + ' \u8bb2\uff0c\u8003\u52e4\u8bb0\u5f55\u663e\u793a\u4f60\u7f3a\u5e2d ' + row.absent +
-      ' \u8bb2\uff0c\u51fa\u52e4 ' + row.attended + ' \u8bb2\uff0c\u76ee\u524d\u8003\u52e4\u6210\u7ee9 ' + row.marks + ' / ' + row.marksAvailable +
-      '\uff08\u5b66\u671f\u6ee1\u5206 ' + MAX_MARKS + '\uff09\u3002');
+    letter.push('\u672c\u8bfe\u7a0b\u76ee\u524d\u5df2\u4e0a\u8bfe ' + row.recorded + ' \u8bb2\uff0c\u4f60\u51fa\u52e4 ' + row.attended +
+      ' \u8bb2\uff0c\u76ee\u524d\u8003\u52e4\u6210\u7ee9 ' + row.marks + ' / ' + row.marksAvailable +
+      '\uff08\u5b66\u671f\u6ee1\u5206 ' + MAX_MARKS + '\uff09\uff0c\u7f3a\u5e2d ' + row.absent + ' \u8bb2\u3002');
     letter.push('');
     letter.push('\u7f3a\u8bfe\u660e\u7ec6\uff1a' + (zhList || '\u65e0\u8bb0\u5f55'));
     letter.push('');
@@ -13842,7 +13846,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
           hist.forEach(function (n) { if (n.absent === r.absent) cur = n; });
           return '<div class="noticeRow">' +
             '<div class="noticeWho"><b>' + esc(r.name) + '</b> <span class="mono small">' + esc(r.code) + '</span>' +
-            '<div class="small">' + r.absent + ' absences in ' + r.recorded + ' lectures held &middot; marks ' + r.marks + ' / ' + r.marksAvailable + ' so far' + (st.phone ? ' &middot; ' + esc(st.phone) : ' &middot; no phone saved') + '</div>' +
+            '<div class="small">attended ' + r.attended + ' of ' + r.recorded + ' lectures held &middot; ' + r.absent + ' absences &middot; marks ' + r.marks + ' / ' + r.marksAvailable + ' so far' + (st.phone ? ' &middot; ' + esc(st.phone) : ' &middot; no phone saved') + '</div>' +
             (cur && cur.delivered ? '<div class="small tag">notice sent ' + L.longDate(cur.deliveredAt) + ' ' + L.hm(cur.deliveredAt) + ' at ' + cur.absent + ' absences (' + esc(cur.method) + ')</div>'
                   : (cur ? '<div class="small tag warn">notice raised ' + L.longDate(cur.at) + ' at ' + cur.absent + ' absences, not sent yet</div>'
                          : '<div class="small tag warn">no notice raised yet</div>')) +
@@ -13988,12 +13992,11 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     if (!nt) return '';
     var hist = L.noticesOf(state, g.id, code);
     return '<div class="letterPage">' +
-      nt.letter.map(function (line) { return line ? '<p>' + esc(line) + '</p>' : '<p class="gap"></p>'; }).join('') +
-      '<p class="gap"></p>' +
-      '<table class="ack"><tr><td>Received by (student name) / 学生签收（姓名）: ______________________</td></tr>' +
-      '<tr><td>Signature / 签名: ______________________</td></tr>' +
-      '<tr><td>Date / 日期: ______________________</td></tr></table>' +
-      '<p class="gap"></p><p class="tiny">Notice ' + hist.length + ' for this student &middot; raised at ' + nt.absent + ' absences &middot; ' + L.longDate(Date.now()) + '</p>' +
+      nt.letter.filter(function (line) { return line !== ''; }).map(function (line) {
+        return '<p' + (/^(Student|Student ID|Group|Course|Term|Date|学生姓名|学号|班级|课程|学期|日期)：?/.test(line) ? ' class="kv"' : '') + '>' + esc(line) + '</p>';
+      }).join('') +
+      '<table class="ack"><tr><td>Received by / 学生签收: ______________</td><td>Signature / 签名: ______________</td><td>Date / 日期: __________</td></tr></table>' +
+      '<p class="tiny">Notice ' + hist.length + ' &middot; raised at ' + nt.absent + ' absences &middot; ' + L.longDate(Date.now()) + '</p>' +
       '</div>';
   }
   function statementPage(g, code) {
@@ -14325,6 +14328,9 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     ui: ui,
     getState: function () { return state; },
     setTab: function (t) { ui.tab = t; render(); },
+    noticePage: function (code) { return noticePage(curGroup(), code); },
+    loadForTest: function (st, gid) { state = st; ui.groupId = gid; render(); },
+    statementPage: function (code) { return statementPage(curGroup(), code); },
     render: render,
     act: act,
     handleCode: handleCode,
