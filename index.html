@@ -79,6 +79,64 @@ tr.notallowed td.stat{color:var(--bad);font-weight:700}
 body.showprint #printArea{display:block}
 body.showprint header,body.showprint nav,body.showprint main{display:none}
 
+/* records grid: 16 lecture columns on a phone */
+.gridwrap{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:8px;-webkit-overflow-scrolling:touch;background:#fff}
+table.att{border-collapse:separate;border-spacing:0;font-size:13px;width:auto}
+table.att th,table.att td{white-space:nowrap;padding:6px 6px;border-bottom:1px solid var(--line);text-align:left}
+table.att thead th{position:sticky;top:0;background:#fafbfc;z-index:5}
+table.att .n{position:sticky;left:0;background:#fff;z-index:3;width:18px;min-width:18px;max-width:18px;text-align:center}
+table.att .nm{position:sticky;left:18px;background:#fff;z-index:3;width:82px;min-width:82px;max-width:82px;overflow:hidden;text-overflow:ellipsis}
+table.att .id{position:sticky;left:100px;background:#fff;z-index:3;width:76px;min-width:76px;max-width:76px;overflow:hidden;text-overflow:ellipsis;box-shadow:2px 0 0 var(--line)}
+table.att thead th.n,table.att thead th.nm,table.att thead th.id{background:#fafbfc;z-index:9}
+table.att td.lec{text-align:center;color:#c9ced6;min-width:32px}
+table.att td.lec.yes{color:#0f9d58;font-weight:700}
+table.att td.num,table.att th.num{text-align:center}
+table.att td.marks{font-weight:700}
+table.att th:last-child,table.att td:last-child{padding-right:2px;padding-left:5px}
+table.att th.lec{cursor:pointer;text-align:center;color:var(--accent)}
+tr.notallowed td{background:#fdecec}
+tr.notallowed td.n,tr.notallowed td.nm,tr.notallowed td.id{background:#fdecec}
+.card.alarm{border-color:#f3b4b4;background:#fff6f6}
+.card.alarm h2{color:var(--bad)}
+table.att td.tap{cursor:pointer;-webkit-tap-highlight-color:rgba(26,86,219,.15)}
+table.att td.tap:active{background:#dbeafe}
+table.att .spacer{width:200px;min-width:200px;max-width:200px;border:0;background:#fff}
+tr.notallowed td.spacer{background:#fdecec}
+
+@media (max-width:430px){table.att{font-size:12px}table.att th,table.att td{padding:6px 5px}table.att .n{width:24px;min-width:24px;max-width:24px}table.att .nm{left:24px;width:76px;min-width:76px;max-width:76px}table.att .id{left:100px;width:74px;min-width:74px;max-width:74px}}
+
+table.plain{border-collapse:separate;border-spacing:0;font-size:13px;width:auto}
+table.plain th,table.plain td{white-space:nowrap;padding:6px 6px;border-bottom:1px solid var(--line);text-align:left}
+table.plain thead th{position:sticky;top:0;background:#fafbfc;z-index:5}
+table.plain td.num,table.plain th.num{text-align:center}
+@media (max-width:430px){table.plain{font-size:12px}table.plain th,table.plain td{padding:6px 5px}}
+
+/* ---------- polish pass ---------- */
+header{position:sticky;top:0;z-index:30;box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.card{box-shadow:0 1px 2px rgba(16,24,40,.05)}
+button.btn{min-height:44px}
+button.btn.tiny{min-height:32px;padding:4px 10px;font-size:12px}
+.notices{display:flex;flex-direction:column;gap:8px}
+.noticeRow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff;border:1px solid #f3c4c4;border-radius:10px;padding:10px}
+.noticeWho{min-width:170px;flex:1}
+.noticeWho .small{font-size:12px;color:var(--muted)}
+.noticeBtns{display:flex;gap:8px;flex-wrap:wrap}
+.noticeBtns .btn{min-height:40px;padding:8px 12px;font-size:13px}
+.tag{color:var(--muted)}
+.tag.warn{color:var(--warn);font-weight:600}
+ul.hist{margin:6px 0 0;padding-left:18px;font-size:13px;color:#333}
+ul.hist li{margin:2px 0}
+.letterPage{page-break-after:always;padding:0 4mm;font-size:12pt;line-height:1.5;max-width:172mm;color:#000}
+.letterPage p{margin:0 0 6px}
+.letterPage .gap{height:10px}
+.letterPage .tiny{font-size:9pt;color:#555;margin-top:22px}
+.small{font-size:12px}
+@media(max-width:760px){
+  nav{position:fixed;bottom:0;left:0;right:0;top:auto;border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -1px 8px rgba(16,24,40,.08);padding-bottom:env(safe-area-inset-bottom);z-index:40}
+  main{padding-bottom:96px}
+  #toast{bottom:92px}
+}
+
 </style>
 </head>
 <body>
@@ -12503,7 +12561,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 })(typeof self !== 'undefined' ? self : this, function () {
   var VERSION = 1;
   function uid(p) { return (p || 'id') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
-  function newState() { return { version: VERSION, groups: [], sessions: [], scans: [], createdAt: Date.now() }; }
+  function newState() { return { version: VERSION, groups: [], sessions: [], scans: [], notices: [], createdAt: Date.now() }; }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function ymd(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function hm(ms) { var d = new Date(ms); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -12539,27 +12597,65 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (m && looksLikeId(m[1])) return [m[1], m[2]];
     return [line];
   }
+  var CONTACT_RE = { phone: /^(phone|mobile|tel|telephone|whatsapp|手机|电话)$/i, email: /^(e-?mail|mail|邮箱)$/i };
+  function normPhone(p) {
+    var t = String(p || '').trim().replace(/[^\d+]/g, '');
+    if (t.indexOf('+') > 0) t = t.replace(/\+/g, '');
+    return t;
+  }
+  function phoneOk(p) { var d = String(p || '').replace(/\D/g, ''); return d.length >= 7 && d.length <= 15; }
+  function emailOk(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e || '').trim()); }
+  function headerMap(cells) {
+    var map = { id: -1, name: -1, phone: -1, email: -1 }, hits = 0;
+    cells.forEach(function (c, i) {
+      var t = String(c || '').trim().toLowerCase().replace(/["']/g, '');
+      if (map.id < 0 && /^(id|no|number|student ?id|学号|序号)$/.test(t)) { map.id = i; hits++; return; }
+      if (map.name < 0 && /^(name|student ?name|full ?name|姓名)$/.test(t)) { map.name = i; hits++; return; }
+      if (map.phone < 0 && CONTACT_RE.phone.test(t)) { map.phone = i; hits++; return; }
+      if (map.email < 0 && CONTACT_RE.email.test(t)) { map.email = i; hits++; return; }
+    });
+    return hits >= 2 && map.name >= 0 ? map : null;
+  }
   function parseRoster(text) {
-    var out = [], errors = [], seen = {};
+    var out = [], errors = [], seen = {}, map = null, first = true;
     var lines = String(text || '').replace(/\r/g, '').split('\n');
     for (var i = 0; i < lines.length; i++) {
       var raw = lines[i].trim();
       if (!raw) continue;
-      if (out.length === 0 && isHeader(raw)) continue;
       var cells = splitLine(raw).map(function (c) { return c.replace(/^"|"$/g, '').trim(); });
-      var code, name;
-      if (cells.length >= 2) {
-        if (looksLikeId(cells[0]) && !looksLikeId(cells[1])) { code = cells[0]; name = cells[1]; }
-        else if (!looksLikeId(cells[0]) && looksLikeId(cells[1])) { name = cells[0]; code = cells[1]; }
-        else { code = cells[0]; name = cells.slice(1).join(' '); }
+      if (first) {
+        first = false;
+        var found = headerMap(cells);
+        if (found) { map = found; continue; }
+        if (isHeader(raw)) continue;
+      }
+      var code = '', name = '', phone = '', email = '';
+      if (map) {
+        if (map.id >= 0) code = cells[map.id] || '';
+        if (map.name >= 0) name = cells[map.name] || '';
+        if (map.phone >= 0) { phone = normPhone(cells[map.phone] || ''); if (!phoneOk(phone)) phone = ''; }
+        if (map.email >= 0) { email = (cells[map.email] || '').toLowerCase(); if (!emailOk(email)) email = ''; }
       } else {
-        if (looksLikeId(cells[0])) { code = cells[0]; name = cells[0]; } else { name = cells[0]; code = ''; }
+        var rest = [];
+        cells.forEach(function (c) {
+          if (!c) return;
+          if (!email && emailOk(c)) { email = c.toLowerCase(); return; }
+          if (!phone && phoneOk(c) && /[+]|[\s\-()]/.test(c)) { phone = normPhone(c); return; }
+          rest.push(c);
+        });
+        if (rest.length >= 2) {
+          if (looksLikeId(rest[0]) && !looksLikeId(rest[1])) { code = rest[0]; name = rest[1]; }
+          else if (!looksLikeId(rest[0]) && looksLikeId(rest[1])) { name = rest[0]; code = rest[1]; }
+          else { code = rest[0]; name = rest.slice(1).join(' '); }
+        } else if (rest.length === 1) {
+          if (looksLikeId(rest[0])) { code = rest[0]; name = rest[0]; } else { name = rest[0]; }
+        }
       }
       if (!name) { errors.push('Line ' + (i + 1) + ': no name'); continue; }
       var key = code ? code.toLowerCase() : '';
       if (key && seen[key]) { errors.push('Line ' + (i + 1) + ': duplicate ID ' + code + ' skipped'); continue; }
       if (key) seen[key] = 1;
-      out.push({ code: code, name: name });
+      out.push({ code: code, name: name, phone: phone, email: email });
     }
     return { students: out, errors: errors };
   }
@@ -12578,7 +12674,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (!code) { do { code = makeCode(); } while (used[code.toLowerCase()]); }
       if (used[code.toLowerCase()]) { skipped.push(s.name + ' (' + code + ')'); return; }
       used[code.toLowerCase()] = 1;
-      g.students.push({ code: code, name: s.name.trim() });
+      g.students.push({ code: code, name: s.name.trim(), phone: normPhone(s.phone || ''), email: String(s.email || '').trim().toLowerCase() });
       added++;
     });
     return { added: added, skipped: skipped };
@@ -12590,18 +12686,156 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     state.sessions.forEach(function (s) { if (s.groupId === groupId) mine[s.id] = 1; });
     state.scans = state.scans.filter(function (s) { return !(mine[s.sessionId] && s.code === code); });
   }
+  function updateStudent(state, groupId, code, patch) {
+    var st = findStudent(state, groupId, code);
+    if (!st) return null;
+    if (patch.name != null && String(patch.name).trim()) st.name = String(patch.name).trim();
+    if (patch.phone != null) st.phone = normPhone(patch.phone);
+    if (patch.email != null) st.email = String(patch.email).trim().toLowerCase();
+    return st;
+  }
+  function settingsOf(state) {
+    var s = (state && state.settings) || {};
+    return { org: s.org || '', course: s.course || '', term: s.term || '', teacher: s.teacher || '' };
+  }
+  function setSettings(state, patch) {
+    state.settings = state.settings || {};
+    ['org', 'course', 'term', 'teacher'].forEach(function (k) {
+      if (patch[k] != null) state.settings[k] = String(patch[k]).trim();
+    });
+    return settingsOf(state);
+  }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function longDate(ms) { var d = new Date(ms); return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+  function noticeFor(state, groupId, code, atMs) {
+    var g = getGroup(state, groupId); if (!g) return null;
+    var a = attendance(state, groupId), row = null;
+    a.rows.forEach(function (r) { if (r.code === code) row = r; });
+    if (!row) return null;
+    var st = findStudent(state, groupId, code) || { phone: '', email: '' };
+    var set = settingsOf(state);
+    var when = longDate(atMs || Date.now());
+    var who = row.name;
+    var subject = 'Attendance warning: ' + (set.course || g.name) + ' - ' + who;
+    var sms = 'Attendance warning' + (set.course ? ' - ' + set.course : '') + ' (' + g.name + '). Dear ' + who + ', our records show ' +
+      row.absent + ' absences in ' + LECTURES + ' lectures, which means you may not sit the final exam. Please contact me this week to discuss.' +
+      (set.teacher ? ' ' + set.teacher : '');
+    var letter = [];
+    if (set.org) letter.push(set.org);
+    letter.push('ATTENDANCE WARNING - FINAL EXAM ELIGIBILITY');
+    letter.push('');
+    letter.push('Student: ' + who);
+    letter.push('Student ID: ' + row.code);
+    letter.push('Group: ' + g.name);
+    if (set.course) letter.push('Course: ' + set.course);
+    if (set.term) letter.push('Term: ' + set.term);
+    letter.push('Date: ' + when);
+    letter.push('');
+    letter.push('Dear ' + who + ',');
+    letter.push('');
+    letter.push('Our attendance records show that you have been absent from ' + row.absent + ' of the ' + LECTURES +
+      ' lectures in this course. You have attended ' + row.attended + ', which is ' + row.marks + ' of ' + MAX_MARKS + ' attendance marks.');
+    letter.push('');
+    letter.push('Under the course rule, a student who reaches three absences may not sit the final examination. You have reached that limit.');
+    letter.push('');
+    letter.push('Please contact me within one week so that we can discuss your attendance and your position in the course.');
+    letter.push('');
+    letter.push(set.teacher || '');
+    if (set.course) letter.push(set.course);
+    return {
+      name: who, code: row.code, group: g.name, absent: row.absent, attended: row.attended, marks: row.marks,
+      phone: normPhone(st.phone || ''), email: st.email || '', subject: subject, sms: sms, letter: letter
+    };
+  }
+  function smsHref(notice) {
+    if (!notice || !notice.phone) return '';
+    return 'sms:' + notice.phone + '?&body=' + encodeURIComponent(notice.sms);
+  }
+  function mailtoHref(notice) {
+    if (!notice || !notice.email) return '';
+    return 'mailto:' + encodeURIComponent(notice.email) + '?subject=' + encodeURIComponent(notice.subject) + '&body=' + encodeURIComponent(notice.letter.join('\n'));
+  }
+  /* ---------- notice log: the evidence trail ---------- */
+  function addNotice(state, groupId, code, method, atMs) {
+    state.notices = state.notices || [];
+    var a = attendance(state, groupId), row = null;
+    a.rows.forEach(function (r) { if (r.code === code) row = r; });
+    if (!row) return null;
+    var nt = noticeFor(state, groupId, code, atMs || Date.now());
+    var entry = {
+      id: uid('ntc'), groupId: groupId, code: code, at: atMs || Date.now(),
+      absent: row.absent, attended: row.attended, marks: row.marks,
+      method: method || 'recorded', text: nt ? nt.sms : '', subject: nt ? nt.subject : ''
+    };
+    state.notices.push(entry);
+    return entry;
+  }
+  function noticesOf(state, groupId, code) {
+    return (state.notices || []).filter(function (n) {
+      return n.groupId === groupId && String(n.code).toLowerCase() === String(code).toLowerCase();
+    }).sort(function (x, y) { return x.at - y.at; });
+  }
+  function noticeForAbsence(state, groupId, code, absent) {
+    var hit = null;
+    noticesOf(state, groupId, code).forEach(function (n) { if (n.absent === absent) hit = n; });
+    return hit;
+  }
+  function noticesAll(state) {
+    return (state.notices || []).slice().sort(function (x, y) { return x.at - y.at; });
+  }
   function findStudent(state, groupId, code) {
     var g = getGroup(state, groupId); if (!g) return null;
     for (var i = 0; i < g.students.length; i++) if (g.students[i].code.toLowerCase() === String(code).toLowerCase()) return g.students[i];
     return null;
   }
+  var LECTURES = 16, MARKS_PER_LECTURE = 2.5, MAX_MARKS = 40;
+  function lecOf(s) {
+    var n = parseInt(String(s && s.label || '').replace(/[^0-9]/g, ''), 10);
+    return (n > 0 && n < 100) ? n : 0;
+  }
+  /* Old files have no lecture number. Derive one and keep it, without touching scans. */
+  function migrate(state) {
+    if (!state.notices) state.notices = [];
+    if (!state || !state.groups) return false;
+    var changed = false;
+    state.groups.forEach(function (g) {
+      var used = {};
+      sessionsOf(state, g.id).forEach(function (s, i) {
+        var n = parseInt(s.lec, 10);
+        if (!n || used[n]) n = lecOf(s);
+        if (!n || used[n]) n = i + 1;
+        while (used[n]) n++;
+        if (s.lec !== n) { s.lec = n; changed = true; }
+        used[n] = 1;
+      });
+    });
+    return changed;
+  }
+  function lectureMap(state, groupId) {
+    var map = {};
+    sessionsOf(state, groupId).forEach(function (s) {
+      var n = s.lec || lecOf(s);
+      if (n && !map[n]) map[n] = s;
+    });
+    return map;
+  }
+  function maxLecture(state, groupId) {
+    var m = LECTURES;
+    sessionsOf(state, groupId).forEach(function (s) { var n = s.lec || lecOf(s); if (n > m) m = n; });
+    return m;
+  }
+
   function sessionsOf(state, groupId) {
     return state.sessions.filter(function (s) { return s.groupId === groupId; })
       .sort(function (a, b) { return a.date === b.date ? a.createdAt - b.createdAt : (a.date < b.date ? -1 : 1); });
   }
   function nextLabel(state, groupId) { return 'Lecture ' + (sessionsOf(state, groupId).length + 1); }
   function addSession(state, groupId, date, label) {
-    var s = { id: uid('ses'), groupId: groupId, date: date || todayYmd(), label: label || nextLabel(state, groupId), createdAt: Date.now() };
+    var used = {};
+    sessionsOf(state, groupId).forEach(function (x) { var n = parseInt(x.lec, 10); if (n) used[n] = 1; });
+    var next = 1;
+    while (used[next]) next++;
+    var s = { id: uid('ses'), groupId: groupId, date: date || todayYmd(), label: label || ('Lecture ' + next), lec: next, createdAt: Date.now() };
     state.sessions.push(s);
     return s;
   }
@@ -12621,7 +12855,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!student) return { status: 'unknown', code: code };
     var first = null, alreadyLogged = false;
     state.scans.forEach(function (s) {
-      if (s.sessionId !== sessionId || s.code !== student.code) return;
+      if (s.sessionId !== sessionId || s.code !== student.code || s.void) return;
       if (!s.dup && !first) first = s;
       if (s.dup) alreadyLogged = true;
     });
@@ -12636,15 +12870,45 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (!student) return { status: 'unknown', code: code };
     var exists = state.scans.some(function (s) { return s.sessionId === sessionId && s.code === student.code && !s.dup; });
     if (exists) return { status: 'duplicate', student: student };
-    var scan = { id: uid('scn'), sessionId: sessionId, code: student.code, at: atMs || Date.now(), source: 'manual', dup: false };
+    var scan = { id: uid('scn'), sessionId: sessionId, code: student.code, at: atMs || Date.now(), source: 'typed', dup: false, note: 'typed by hand' };
     state.scans.push(scan);
     return { status: 'ok', student: student, scan: scan };
   }
-  function removeScan(state, scanId) { state.scans = state.scans.filter(function (s) { return s.id !== scanId; }); }
+  /* Nothing is ever deleted: a correction voids the record and leaves the trail. */
+  function voidScan(state, scanId, atMs, why) {
+    state.scans.forEach(function (s) {
+      if (s.id !== scanId) return;
+      s.void = true;
+      s.voidAt = atMs || Date.now();
+      s.voidNote = why || 'removed by hand';
+    });
+  }
+  function sessionForLecture(state, groupId, lec) {
+    var hit = null;
+    sessionsOf(state, groupId).forEach(function (s) { if (!hit && (s.lec || lecOf(s)) === lec) hit = s; });
+    return hit;
+  }
+  /* One tap on a grid cell: present becomes absent, absent becomes present. */
+  function markCell(state, groupId, lec, code, atMs) {
+    var now = atMs || Date.now();
+    var ses = sessionForLecture(state, groupId, lec), created = false;
+    if (!ses) { ses = addSession(state, groupId, todayYmd(), 'Lecture ' + lec); ses.lec = lec; created = true; }
+    var existing = null;
+    state.scans.forEach(function (s) {
+      if (!s.void && !s.dup && s.sessionId === ses.id && s.code === code && !existing) existing = s;
+    });
+    if (existing) {
+      voidScan(state, existing.id, now, 'removed by hand');
+      return { action: 'removed', session: ses, created: created, at: now, firstAt: existing.at };
+    }
+    var scan = { id: uid('scn'), sessionId: ses.id, code: code, at: now, source: 'grid', dup: false, note: 'added by hand' };
+    state.scans.push(scan);
+    return { action: 'added', session: ses, created: created, at: now };
+  }
   function setScanTime(state, scanId, atMs) { state.scans.forEach(function (s) { if (s.id === scanId) s.at = atMs; }); }
   function firstScans(state, sessionId) {
     var out = {}, order = [];
-    state.scans.forEach(function (s) { if (s.sessionId !== sessionId || s.dup) return; out[s.code] = s; order.push(s.code); });
+    state.scans.forEach(function (s) { if (s.sessionId !== sessionId || s.dup || s.void) return; out[s.code] = s; order.push(s.code); });
     return order.map(function (c) { return out[c]; }).sort(function (a, b) { return a.at - b.at; });
   }
   function repeatCount(state, sessionId, code) {
@@ -12652,35 +12916,66 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function attendance(state, groupId) {
     var g = getGroup(state, groupId);
-    if (!g) return { sessions: [], rows: [] };
+    if (!g) return { sessions: [], rows: [], lectures: LECTURES, maxLecture: LECTURES };
     var sessions = sessionsOf(state, groupId);
+    var byLec = {};
+    sessions.forEach(function (s) {
+      var n = s.lec || lecOf(s);
+      if (n && !byLec[n]) byLec[n] = s;
+    });
+    var top = LECTURES;
+    sessions.forEach(function (s) { var n = s.lec || lecOf(s); if (n > top) top = n; });
     var byKey = {};
     state.scans.forEach(function (s) {
-      if (s.dup) return;
+      if (s.dup || s.void) return;
       var k = s.sessionId + '|' + s.code;
       if (!byKey[k] || s.at < byKey[k].at) byKey[k] = s;
     });
-    var rows = g.students.map(function (st) {
-      var present = sessions.map(function (ses) { return byKey[ses.id + '|' + st.code] || null; });
-      var pc = present.filter(Boolean).length;
-      return { code: st.code, name: st.name, present: present, presentCount: pc, absentCount: sessions.length - pc,
-        status: (sessions.length - pc) >= 3 ? 'Not allowed' : 'OK' };
+    var rows = g.students.map(function (st, i) {
+      var cells = [];
+      for (var n = 1; n <= top; n++) {
+        var ses = byLec[n];
+        cells.push(ses ? (byKey[ses.id + '|' + st.code] || null) : null);
+      }
+      var counted = cells.slice(0, LECTURES);
+      var attended = counted.filter(Boolean).length;
+      var absent = Math.max(0, LECTURES - attended);
+      var marks = Math.min(MAX_MARKS, attended * MARKS_PER_LECTURE);
+      return {
+        n: i + 1, code: st.code, name: st.name, cells: cells,
+        attended: attended, absent: absent, marks: marks,
+        status: absent >= 3 ? 'Not allowed' : 'OK'
+      };
     });
-    return { group: g, sessions: sessions, rows: rows };
+    return { group: g, sessions: sessions, rows: rows, lectures: LECTURES, maxLecture: top };
+  }
+  function flagged(a) { return a.rows.filter(function (r) { return r.status === 'Not allowed'; }); }
+  function classStats(a) {
+    var n = a.rows.length, sum = 0, att = 0;
+    a.rows.forEach(function (r) { sum += r.marks; att += r.attended; });
+    var lectures = (a.sessions || []).length;
+    return {
+      students: n,
+      flagged: flagged(a).length,
+      average: n ? Math.round((sum / n) * 10) / 10 : 0,
+      lectures: lectures,
+      averageAttendance: n ? Math.round((att / (n * LECTURES)) * 1000) / 10 : 0
+    };
   }
 
   function csvCell(v) { var s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   function toCsv(rows) { return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'); }
   function csvForGroup(state, groupId) {
     var a = attendance(state, groupId), out = [];
-    var head = ['ID', 'Name'];
-    a.sessions.forEach(function (s) { head.push(s.date + ' ' + s.label); });
-    head.push('Present', 'Absent', 'Status');
+    var head = ['#', 'Name', 'ID', 'Phone', 'Email'];
+    for (var n = 1; n <= a.lectures; n++) head.push('Lecture ' + n);
+    head.push('Attended', 'Absent', 'Marks /40', 'Status');
     out.push(head);
     a.rows.forEach(function (r) {
-      var line = [r.code, r.name];
-      r.present.forEach(function (p) { line.push(p ? hm(p.at) : ''); });
-      line.push(r.presentCount, r.absentCount, r.status);
+      var st = findStudent(state, groupId, r.code) || {};
+      var line = [r.n, r.name, r.code, st.phone || '', st.email || ''];
+      r.cells.slice(0, a.lectures).forEach(function (c) { line.push(c ? '1' : ''); });
+      line.push(r.attended, r.absent, r.marks, r.status);
       out.push(line);
     });
     return toCsv(out);
@@ -12701,22 +12996,116 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
   }
   function colName(n) { var s = ''; n = n + 1; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
-  function sheetXml(rows) {
+  /* ---------- XLSX: a formatted workbook ---------- */
+  var ST = { def: 0, title: 1, sub: 2, head: 3, text: 4, center: 5, bad: 6, bold: 7, boldc: 8, tick: 9, note: 10, label: 11, band: 12, bandc: 13, wrap: 14, value: 15 };
+  function C(v, st) { return { v: v, s: st || 0 }; }
+  function sheetXml(spec) {
+    var rows = spec.rows || [], cols = spec.cols || [], merges = spec.merges || [];
     var out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
-      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'];
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'];
+    if (spec.fit) out.push('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+    if (spec.freezeRow) {
+      var fr = spec.freezeRow;
+      out.push('<sheetViews><sheetView workbookViewId="0"><pane ySplit="' + fr + '" topLeftCell="A' + (fr + 1) + '" activePane="bottomLeft" state="frozen"/>' +
+        '<selection pane="bottomLeft" activeCell="A' + (fr + 1) + '" sqref="A' + (fr + 1) + '"/></sheetView></sheetViews>');
+    } else {
+      out.push('<sheetViews><sheetView workbookViewId="0"/></sheetViews>');
+    }
+    out.push('<sheetFormatPr defaultRowHeight="15"/>');
+    if (cols.length) {
+      out.push('<cols>');
+      for (var ci = 0; ci < cols.length; ci++) if (cols[ci]) out.push('<col min="' + (ci + 1) + '" max="' + (ci + 1) + '" width="' + cols[ci] + '" customWidth="1"/>');
+      out.push('</cols>');
+    }
+    out.push('<sheetData>');
     rows.forEach(function (row, r) {
-      out.push('<row r="' + (r + 1) + '">');
-      row.forEach(function (cell, c) {
-        var ref = colName(c) + (r + 1);
-        var style = r === 0 ? ' s="1"' : '';
-        if (cell === null || cell === undefined || cell === '') { out.push('<c r="' + ref + '"' + style + '/>'); return; }
-        if (typeof cell === 'number') { out.push('<c r="' + ref + '"' + style + '><v>' + cell + '</v></c>'); return; }
-        out.push('<c r="' + ref + '" t="inlineStr"' + style + '><is><t xml:space="preserve">' + esc(cell) + '</t></is></c>');
+      var cells = row && row.cells ? row.cells : row;
+      var attrs = ' r="' + (r + 1) + '"';
+      if (row && row.h) attrs += ' ht="' + row.h + '" customHeight="1"';
+      out.push('<row' + attrs + '>');
+      (cells || []).forEach(function (cell, c) {
+        if (cell === null || cell === undefined) return;
+        var v = cell, st = 0;
+        if (typeof cell === 'object') { v = cell.v; st = cell.s || 0; }
+        var ref = colName(c) + (r + 1), sattr = st ? ' s="' + st + '"' : '';
+        if (v === null || v === undefined || v === '') { out.push('<c r="' + ref + '"' + sattr + '/>'); return; }
+        if (typeof v === 'number' && isFinite(v)) { out.push('<c r="' + ref + '"' + sattr + '><v>' + v + '</v></c>'); return; }
+        out.push('<c r="' + ref + '"' + sattr + ' t="inlineStr"><is><t xml:space="preserve">' + esc(v) + '</t></is></c>');
       });
       out.push('</row>');
     });
-    out.push('</sheetData></worksheet>');
+    out.push('</sheetData>');
+    if (spec.autoFilter) out.push('<autoFilter ref="' + spec.autoFilter + '"/>');
+    if (merges.length) {
+      out.push('<mergeCells count="' + merges.length + '">');
+      merges.forEach(function (m) { out.push('<mergeCell ref="' + m + '"/>'); });
+      out.push('</mergeCells>');
+    }
+    out.push('<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>');
+    if (spec.fit) out.push('<pageSetup paperSize="9" orientation="' + (spec.landscape ? 'landscape' : 'portrait') + '" fitToWidth="1" fitToHeight="0"/>');
+    out.push('</worksheet>');
     return out.join('');
+  }
+  function stylesXml() {
+    var f = [];
+    f.push('<font><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/></font>');
+    f.push('<font><b/><sz val="16"/><color rgb="FF1F3864"/><name val="Calibri"/><family val="2"/></font>');
+    f.push('<font><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/><family val="2"/></font>');
+    f.push('<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>');
+    f.push('<font><b/><sz val="11"/><color rgb="FFC00000"/><name val="Calibri"/><family val="2"/></font>');
+    f.push('<font><b/><sz val="11"/><color theme="1"/><name val="Calibri"/><family val="2"/></font>');
+    f.push('<font><sz val="11"/><color rgb="FF107C41"/><name val="Calibri"/><family val="2"/></font>');
+    f.push('<font><b/><sz val="11"/><color rgb="FF1F3864"/><name val="Calibri"/><family val="2"/></font>');
+    var fills = [];
+    fills.push('<fill><patternFill patternType="none"/></fill>');
+    fills.push('<fill><patternFill patternType="gray125"/></fill>');
+    fills.push('<fill><patternFill patternType="solid"><fgColor rgb="FF1A56DB"/><bgColor indexed="64"/></patternFill></fill>');
+    fills.push('<fill><patternFill patternType="solid"><fgColor rgb="FFF3F6FB"/><bgColor indexed="64"/></patternFill></fill>');
+    fills.push('<fill><patternFill patternType="solid"><fgColor rgb="FFFDE8E8"/><bgColor indexed="64"/></patternFill></fill>');
+    fills.push('<fill><patternFill patternType="solid"><fgColor rgb="FFEAF1FF"/><bgColor indexed="64"/></patternFill></fill>');
+    var border = '<border><left style="thin"><color rgb="FFD0D7E2"/></left><right style="thin"><color rgb="FFD0D7E2"/></right>' +
+      '<top style="thin"><color rgb="FFD0D7E2"/></top><bottom style="thin"><color rgb="FFD0D7E2"/></bottom><diagonal/></border>';
+    function xf(fontId, fillId, borderId, align) {
+      var a = '';
+      if (align) {
+        var bits = [];
+        if (align.h) bits.push('horizontal="' + align.h + '"');
+        if (align.v) bits.push('vertical="' + align.v + '"');
+        if (align.wrap) bits.push('wrapText="1"');
+        if (align.indent) bits.push('indent="' + align.indent + '"');
+        a = ' applyAlignment="1"><alignment ' + bits.join(' ') + '/></xf>';
+      } else {
+        a = '/>';
+      }
+      return '<xf numFmtId="0" fontId="' + fontId + '" fillId="' + fillId + '" borderId="' + borderId + '" xfId="0"' +
+        (fontId ? ' applyFont="1"' : '') + (fillId ? ' applyFill="1"' : '') + (borderId ? ' applyBorder="1"' : '') + a;
+    }
+    var xfs = [];
+    xfs.push('<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>');
+    xfs.push(xf(1, 5, 0, { v: 'center', indent: 1 }));
+    xfs.push(xf(2, 5, 0, { v: 'center', indent: 1 }));
+    xfs.push(xf(3, 2, 1, { h: 'center', v: 'center', wrap: 1 }));
+    xfs.push(xf(0, 0, 1, { v: 'center' }));
+    xfs.push(xf(0, 0, 1, { h: 'center', v: 'center' }));
+    xfs.push(xf(4, 4, 1, { v: 'center' }));
+    xfs.push(xf(5, 0, 1, { v: 'center' }));
+    xfs.push(xf(5, 0, 1, { h: 'center', v: 'center' }));
+    xfs.push(xf(6, 0, 1, { h: 'center', v: 'center' }));
+    xfs.push(xf(2, 0, 0, { v: 'center' }));
+    xfs.push(xf(7, 0, 0, { v: 'center' }));
+    xfs.push(xf(0, 3, 1, { v: 'center' }));
+    xfs.push(xf(0, 3, 1, { h: 'center', v: 'center' }));
+    xfs.push(xf(0, 0, 1, { v: 'top', wrap: 1 }));
+    xfs.push(xf(5, 0, 0, { h: 'center', v: 'center' }));
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="' + f.length + '">' + f.join('') + '</fonts>' +
+      '<fills count="' + fills.length + '">' + fills.join('') + '</fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' + border + '</borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="' + xfs.length + '">' + xfs.join('') + '</cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+      '</styleSheet>';
   }
   function zip(files) {
     var chunks = [], central = [], offset = 0;
@@ -12748,10 +13137,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     return out;
   }
   function buildXlsx(state) {
-    var summary = [['Group', 'ID', 'Name', 'Sessions', 'Present', 'Absent', 'Status']];
-    var log = [['Group', 'Date', 'Lecture', 'ID', 'Name', 'Time', 'Source', 'Note']];
-    var ses = [['Group', 'Date', 'Lecture', 'Present', 'Students']];
-    var sheets = [], used = { summary: 1 };
+    var set = settingsOf(state);
+    var now = Date.now();
+    var stamp = longDate(now) + ' ' + hm(now);
+    var courseLine = [set.course || 'Course', set.term || ''].filter(Boolean).join(' \u00b7 ');
+    var sheets = [], used = {};
     function sheetName(base) {
       var n = String(base).replace(/[\\\/\?\*\[\]:]/g, '_').slice(0, 31) || 'Sheet';
       var cand = n, i = 2;
@@ -12759,37 +13149,151 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       used[cand.toLowerCase()] = 1;
       return cand;
     }
-    state.groups.forEach(function (g) {
+    used.summary = 1;
+
+    /* ---- Summary ---- */
+    var groups = state.groups.map(function (g) {
       var a = attendance(state, g.id);
-      a.rows.forEach(function (r) { summary.push([g.name, r.code, r.name, a.sessions.length, r.presentCount, r.absentCount, r.status]); });
-      var heads = a.sessions.map(function (s) { return s.date + ' ' + s.label; });
-      var times = [['ID', 'Name'].concat(heads)], zeros = [['ID', 'Name'].concat(heads)];
-      a.rows.forEach(function (r) {
-        times.push([r.code, r.name].concat(r.present.map(function (p) { return p ? hm(p.at) : ''; })));
-        zeros.push([r.code, r.name].concat(r.present.map(function (p) { return p ? 1 : 0; })));
+      return { g: g, a: a, st: classStats(a) };
+    });
+    var tot = { students: 0, barred: 0, lectures: 0, att: 0, marks: 0 };
+    groups.forEach(function (x) {
+      tot.students += x.st.students; tot.barred += x.st.flagged; tot.lectures += x.st.lectures;
+      x.a.rows.forEach(function (r) { tot.att += r.attended; tot.marks += r.marks; });
+    });
+    var avgAtt = tot.students ? Math.round((tot.att / (tot.students * LECTURES)) * 1000) / 10 : 0;
+    var avgMarks = tot.students ? Math.round((tot.marks / tot.students) * 10) / 10 : 0;
+
+    var srows = [];
+    srows.push({ h: 30, cells: [C((set.org ? set.org + ' - ' : '') + 'attendance report', ST.title)] });
+    srows.push({ h: 18, cells: [C(courseLine, ST.sub)] });
+    srows.push({ h: 18, cells: [C('Generated ' + stamp + (set.teacher ? ' \u00b7 ' + set.teacher : ''), ST.sub)] });
+    srows.push({ h: 8, cells: [C('')] });
+    srows.push({ cells: [C('Class statistics', ST.label)] });
+    srows.push({ cells: [C('Students', ST.label), C(tot.students, ST.value)] });
+    srows.push({ cells: [C('Lectures recorded', ST.label), C(tot.lectures, ST.value)] });
+    srows.push({ cells: [C('Average attendance', ST.label), C(avgAtt + '%', ST.value)] });
+    srows.push({ cells: [C('Average attendance marks /' + MAX_MARKS, ST.label), C(avgMarks, ST.value)] });
+    srows.push({ cells: [C('Barred from the final exam', ST.label), C(tot.barred, ST.bad)] });
+srows.push({ cells: [C('(three or more absences)', ST.note)] });
+    srows.push({ h: 10, cells: [C('')] });
+    var headIdx = srows.length + 1;
+    srows.push({ h: 24, cells: ['Group', '#', 'Name', 'ID', 'Phone', 'Email', 'Attended', 'Absent', 'Marks /' + MAX_MARKS, 'Status'].map(function (h) { return C(h, ST.head); }) });
+    groups.forEach(function (x) {
+      x.a.rows.forEach(function (r, i) {
+        var st = findStudent(state, x.g.id, r.code) || {};
+        var band = i % 2 === 1;
+        var base = band ? ST.band : ST.text, basec = band ? ST.bandc : ST.center;
+        srows.push({ cells: [
+          C(x.g.name, base), C(r.n, basec), C(r.name, base), C(r.code, base),
+          C(st.phone || '', base), C(st.email || '', base),
+          C(r.attended, basec), C(r.absent, basec), C(r.marks, basec),
+          C(r.status, r.status === 'Not allowed' ? ST.bad : base)
+        ] });
       });
-      if (a.rows.length) {
-        sheets.push({ name: sheetName(g.name + ' times'), rows: times });
-        sheets.push({ name: sheetName(g.name + ' 1-0'), rows: zeros });
-      }
-      a.sessions.forEach(function (s) {
-        var firsts = firstScans(state, s.id);
-        ses.push([g.name, s.date, s.label, firsts.length, g.students.length]);
-        firsts.forEach(function (sc) {
-          var st = findStudent(state, g.id, sc.code);
-          log.push([g.name, s.date, s.label, sc.code, st ? st.name : '', hm(sc.at), sc.source, '']);
+    });
+    if (!groups.length) srows.push({ cells: [C('No groups yet', ST.note)] });
+    sheets.push({
+      name: 'Summary', rows: srows, cols: [26, 8, 20, 14, 16, 26, 10, 9, 11, 13],
+      freezeRow: headIdx, fit: true, autoFilter: 'A' + headIdx + ':J' + srows.length,
+      merges: ['A1:J1', 'A2:J2', 'A3:J3']
+    });
+
+    /* ---- per group ---- */
+    function groupSheet(g, a, mode) {
+      var cols = [5, 20, 14];
+      for (var i = 0; i < a.lectures; i++) cols.push(mode === 'times' ? 11 : 7);
+      cols.push(10, 9, 11, 14);
+      var lastCol = colName(cols.length - 1);
+      var rows = [];
+      rows.push({ h: 30, cells: [C(g.name + (mode === 'times' ? ' - scan times' : ' - attendance record'), ST.title)] });
+      rows.push({ h: 18, cells: [C((set.course || 'Course') + (set.term ? ' \u00b7 ' + set.term : '') + ' \u00b7 ' + g.students.length + ' students', ST.sub)] });
+      rows.push({ h: 18, cells: [C('Lectures recorded: ' + a.sessions.length + ' of ' + LECTURES + ' \u00b7 Generated ' + stamp + (set.teacher ? ' \u00b7 ' + set.teacher : ''), ST.sub)] });
+      rows.push({ h: 8, cells: [C('')] });
+      var hd = ['#', 'Name', 'ID'];
+      for (var n = 1; n <= a.lectures; n++) hd.push(mode === 'times' ? ('L' + n) : ('Lecture ' + n));
+      hd = hd.concat(['Attended', 'Absent', 'Marks /' + MAX_MARKS, 'Status']);
+      rows.push({ h: 34, cells: hd.map(function (x) { return C(x, ST.head); }) });
+      a.rows.forEach(function (r, i) {
+        var band = i % 2 === 1;
+        var base = band ? ST.band : ST.text, basec = band ? ST.bandc : ST.center;
+        var cells = [C(r.n, basec), C(r.name, base), C(r.code, base)];
+        r.cells.slice(0, a.lectures).forEach(function (c) {
+          if (mode === 'times') cells.push(C(c ? hm(c.at) : '', basec));
+          else cells.push(C(c ? '\u2713' : '', c ? ST.tick : basec));
         });
-        state.scans.forEach(function (x) {
-          if (x.sessionId !== s.id || !x.dup) return;
-          var st2 = findStudent(state, g.id, x.code);
-          log.push([g.name, s.date, s.label, x.code, st2 ? st2.name : '', hm(x.at), x.source, 'repeat scan, not counted']);
+        cells.push(C(r.attended, basec), C(r.absent, basec), C(r.marks, basec));
+        cells.push(C(r.status, r.status === 'Not allowed' ? ST.bad : base));
+        rows.push({ cells: cells });
+      });
+      return {
+        name: sheetName(g.name + (mode === 'times' ? ' times' : ' attendance')), rows: rows, cols: cols,
+        freezeRow: 5, fit: true, landscape: true, autoFilter: 'A5:' + lastCol + rows.length,
+        merges: ['A1:' + lastCol + '1', 'A2:' + lastCol + '2', 'A3:' + lastCol + '3']
+      };
+    }
+
+    /* ---- notices ---- */
+    var nrows = [];
+    nrows.push({ h: 30, cells: [C('Notice log - attendance warnings issued', ST.title)] });
+    nrows.push({ h: 18, cells: [C(courseLine + ' \u00b7 generated ' + stamp, ST.sub)] });
+    nrows.push({ h: 8, cells: [C('')] });
+    nrows.push({ h: 24, cells: ['#', 'Date', 'Time', 'Group', 'Name', 'ID', 'Absences at issue', 'Attended', 'Marks /' + MAX_MARKS, 'Delivery', 'Notice text'].map(function (h) { return C(h, ST.head); }) });
+    var log2 = noticesAll(state), noticeCount = 0;
+    log2.forEach(function (n) {
+      var g = getGroup(state, n.groupId);
+      var st = g ? findStudent(state, g.id, n.code) : null;
+      noticeCount++;
+      var d = new Date(n.at);
+      nrows.push({ h: 46, cells: [
+        C(noticeCount, ST.center), C(longDate(n.at), ST.center), C(hm(n.at), ST.center),
+        C(g ? g.name : '', ST.text), C(st ? st.name : '', ST.text), C(n.code, ST.text),
+        C(n.absent, ST.bad), C(n.attended, ST.center), C(n.marks, ST.center),
+        C(n.method || '', ST.text), C(n.text || '', ST.wrap)
+      ] });
+    });
+    if (!noticeCount) nrows.push({ cells: [C('No notices issued yet.', ST.note)] });
+    sheets.push({ name: 'Notices', rows: nrows, cols: [4, 13, 7, 16, 18, 13, 9, 9, 9, 18, 70], freezeRow: 4, fit: true, autoFilter: 'A4:K' + nrows.length, merges: ['A1:K1', 'A2:K2'] });
+
+    /* ---- scan log + sessions ---- */
+    var log = [['Group', 'Date', 'Lecture', 'ID', 'Name', 'Time', 'Source', 'Note']];
+    var ses = [['Group', 'L#', 'Date', 'Lecture', 'Present', 'Students']];
+    groups.forEach(function (x) {
+      x.a.sessions.forEach(function (s) {
+        var firsts = firstScans(state, s.id);
+        ses.push([x.g.name, s.lec || '', s.date, s.label, firsts.length, x.g.students.length]);
+        state.scans.forEach(function (sc) {
+          if (sc.sessionId !== s.id) return;
+          var st = findStudent(state, x.g.id, sc.code);
+          var note = '';
+          if (sc.dup) note = 'repeat scan, not counted';
+          else if (sc.void) note = (sc.voidNote || 'removed by hand') + ' at ' + hm(sc.voidAt);
+          else if (sc.note) note = sc.note;
+          log.push([x.g.name, s.date, s.label, sc.code, st ? st.name : '', hm(sc.at), sc.source || '', note]);
         });
       });
     });
-    if (summary.length === 1) summary.push(['(no data)']);
-    sheets.unshift({ name: 'Summary', rows: summary });
-    sheets.push({ name: sheetName('Scan log'), rows: log });
-    sheets.push({ name: sheetName('Sessions'), rows: ses });
+    sheets.push({
+      name: 'Scan log', cols: [20, 12, 14, 14, 18, 8, 12, 32], freezeRow: 1, fit: true, autoFilter: 'A1:H' + log.length,
+      rows: log.map(function (row, i) {
+        return { h: i === 0 ? 24 : 0, cells: row.map(function (v, c) { return C(v, i === 0 ? ST.head : (c === 0 || c === 7 ? ST.text : ST.center)); }) };
+      })
+    });
+    sheets.push({
+      name: 'Sessions', cols: [20, 6, 12, 16, 9, 10], freezeRow: 1, fit: true, autoFilter: 'A1:F' + ses.length,
+      rows: ses.map(function (row, i) {
+        return { h: i === 0 ? 24 : 0, cells: row.map(function (v, c) { return C(v, i === 0 ? ST.head : (c === 0 || c === 3 ? ST.text : ST.center)); }) };
+      })
+    });
+
+    /* ---- per group sheets ---- */
+    var groupSheets = [];
+    groups.forEach(function (x) {
+      if (!x.a.rows.length) return;
+      groupSheets.push(groupSheet(x.g, x.a, 'ticks'));
+      groupSheets.push(groupSheet(x.g, x.a, 'times'));
+    });
+    var all = [sheets[0]].concat(groupSheets, sheets.slice(1));
 
     var files = [];
     var ct = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
@@ -12798,22 +13302,22 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       '<Default Extension="xml" ContentType="application/xml"/>',
       '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
       '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'];
-    sheets.forEach(function (s, i) { ct.push('<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'); });
+    all.forEach(function (sh, i) { ct.push('<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'); });
     ct.push('</Types>');
     files.push({ name: '[Content_Types].xml', data: utf8(ct.join('')) });
     files.push({ name: '_rels/.rels', data: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') });
     var wb = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'];
     var rels = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'];
-    sheets.forEach(function (s, i) {
-      wb.push('<sheet name="' + esc(s.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>');
+    all.forEach(function (sh, i) {
+      wb.push('<sheet name="' + esc(sh.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>');
       rels.push('<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>');
     });
     wb.push('</sheets></workbook>');
-    rels.push('<Relationship Id="rId' + (sheets.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+    rels.push('<Relationship Id="rId' + (all.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
     files.push({ name: 'xl/workbook.xml', data: utf8(wb.join('')) });
     files.push({ name: 'xl/_rels/workbook.xml.rels', data: utf8(rels.join('')) });
-    files.push({ name: 'xl/styles.xml', data: utf8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>') });
-    sheets.forEach(function (s, i) { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: utf8(sheetXml(s.rows)) }); });
+    files.push({ name: 'xl/styles.xml', data: utf8(stylesXml()) });
+    all.forEach(function (sh, i) { files.push({ name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: utf8(sheetXml(sh)) }); });
     return zip(files);
   }
 
@@ -12834,6 +13338,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (!out.sessions.some(function (s) { return s.id === bs.id; })) out.sessions.push({ id: bs.id, groupId: g.id, date: bs.date, label: bs.label, createdAt: bs.createdAt || Date.now() });
     });
     (b.scans || []).forEach(function (sc) { if (!out.scans.some(function (s) { return s.id === sc.id; })) out.scans.push(clone(sc)); });
+    out.notices = out.notices || [];
+    (b.notices || []).forEach(function (n) { if (!out.notices.some(function (x) { return x.id === n.id; })) out.notices.push(clone(n)); });
+    if (!out.settings && b.settings) out.settings = clone(b.settings);
     return out;
   }
 
@@ -12843,9 +13350,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     parseRoster: parseRoster, addStudents: addStudents, removeStudent: removeStudent, findStudent: findStudent,
     sessionsOf: sessionsOf, addSession: addSession, updateSession: updateSession, deleteSession: deleteSession,
     getSession: getSession, nextLabel: nextLabel,
-    markScan: markScan, addManual: addManual, removeScan: removeScan, setScanTime: setScanTime,
+    markScan: markScan, addManual: addManual, setScanTime: setScanTime,
+    voidScan: voidScan, markCell: markCell, sessionForLecture: sessionForLecture,
     firstScans: firstScans, repeatCount: repeatCount, attendance: attendance,
-    csvForGroup: csvForGroup, toCsv: toCsv, buildXlsx: buildXlsx, mergeStates: mergeStates
+    csvForGroup: csvForGroup, toCsv: toCsv, buildXlsx: buildXlsx, mergeStates: mergeStates,
+    migrate: migrate, lecOf: lecOf, lectureMap: lectureMap, maxLecture: maxLecture, flagged: flagged, classStats: classStats,
+    updateStudent: updateStudent, settingsOf: settingsOf, setSettings: setSettings, noticeFor: noticeFor,
+    smsHref: smsHref, mailtoHref: mailtoHref, longDate: longDate, normPhone: normPhone, phoneOk: phoneOk, emailOk: emailOk,
+    addNotice: addNotice, noticesOf: noticesOf, noticeForAbsence: noticeForAbsence, noticesAll: noticesAll,
+    LECTURES: LECTURES, MARKS_PER_LECTURE: MARKS_PER_LECTURE, MAX_MARKS: MAX_MARKS
   };
 });
 
@@ -12857,11 +13370,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   var KEY = 'qr_attendance_v1';
   var GKEY = 'qr_attendance_lastgroup';
   var state = loadState();
-  var ui = { tab: 'setup', groupId: localStorage.getItem(GKEY) || null, sessionId: null, scanning: false, lastSeen: {}, stream: null, lastResult: null };
+  var ui = { tab: 'setup', groupId: localStorage.getItem(GKEY) || null, sessionId: null, scanning: false, lastSeen: {}, stream: null, lastResult: null, editCode: null };
 
   function loadState() {
-    try { var raw = localStorage.getItem(KEY); if (raw) { var s = JSON.parse(raw); if (s && s.groups) return s; } } catch (e) {}
-    return L.newState();
+    var s = null;
+    try { var raw = localStorage.getItem(KEY); if (raw) { var parsed = JSON.parse(raw); if (parsed && parsed.groups) s = parsed; } } catch (e) {}
+    if (!s) return L.newState();
+    /* Older files carry no lecture numbers. Fill them in, keep every scan and student. */
+    try { if (L.migrate(s)) localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+    return s;
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Could not save in this browser: ' + e.message, 6000); }
@@ -12912,11 +13429,31 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var groups = state.groups.map(function (x) {
       return '<option value="' + x.id + '"' + (g && x.id === g.id ? ' selected' : '') + '>' + esc(x.name) + ' (' + x.students.length + ')</option>';
     }).join('');
+    var set = L.settingsOf(state);
+    var edit = (ui.editCode && g) ? L.findStudent(state, g.id, ui.editCode) : null;
     var rows = g ? g.students.map(function (s, i) {
+      var notes = L.noticesOf(state, g.id, s.code);
       return '<tr><td class="num">' + (i + 1) + '</td><td class="mono">' + esc(s.code) + '</td><td>' + esc(s.name) + '</td>' +
-        '<td class="num"><button class="btn danger" style="padding:4px 8px;font-size:12px" data-act="del-student" data-code="' + esc(s.code) + '">remove</button></td></tr>';
+        '<td class="mono small">' + esc(s.phone || '') + '</td><td class="mono small">' + esc(s.email || '') + '</td>' +
+        '<td class="num">' + (notes.length ? '<span class="badge bad">' + notes.length + '</span>' : '<span class="muted">-</span>') + '</td>' +
+        '<td class="num" style="white-space:nowrap"><button class="btn sec tiny" data-act="edit-student" data-code="' + esc(s.code) + '">edit</button></td></tr>';
     }).join('') : '';
+    var hist = edit ? L.noticesOf(state, g.id, edit.code) : [];
+    var editCard = edit ? '<div class="card" id="editCard"><h2>Edit ' + esc(edit.name) + '</h2>' +
+      '<div class="grid2">' +
+      '<label class="f">Name<input id="edName" value="' + esc(edit.name) + '"></label>' +
+      '<label class="f">Phone (for the notice message)<input id="edPhone" type="tel" inputmode="tel" value="' + esc(edit.phone || '') + '" placeholder="+201234567890"></label>' +
+      '<label class="f">Email<input id="edEmail" type="email" inputmode="email" value="' + esc(edit.email || '') + '" placeholder="name@example.com"></label>' +
+      '</div>' +
+      '<div class="row" style="margin-top:10px"><button class="btn" data-act="save-student" data-code="' + esc(edit.code) + '">Save</button>' +
+      '<button class="btn sec" data-act="cancel-edit">Cancel</button></div>' +
+      (hist.length ? '<div class="muted" style="margin-top:14px">Notices recorded for this student</div><ul class="hist">' +
+        hist.map(function (n) {
+          return '<li><b>' + L.longDate(n.at) + ' ' + L.hm(n.at) + '</b> - issued at ' + n.absent + ' absences - ' + esc(n.method) + '</li>';
+        }).join('') + '</ul>' : '') +
+      '</div>' : '';
     return '' +
+      editCard +
       '<div class="card"><h2>1. Your group</h2>' +
       '<div class="row"><label class="f" style="flex:1;min-width:180px">Group<select data-change="group">' + (groups || '<option>No group yet</option>') + '</select></label>' +
       '<button class="btn sec" data-act="new-group">New group</button>' +
@@ -12925,14 +13462,25 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 
       '<div class="card"><h2>2. Add your students</h2>' +
       '<div class="muted">Paste two columns from your Excel sheet (student ID, then name), or one name per line. Tab, comma or space between them is fine. Chinese names work.</div>' +
-      '<div style="margin:10px 0"><textarea id="rosterText" placeholder="2023001&#9;张三&#10;2023002&#9;李四&#10;王五"></textarea></div>' +
+      '<div class="muted" style="margin-top:6px">Two more columns are optional: phone and email. The phone is where the absence notice is sent.</div>' +
+      '<div style="margin:10px 0"><textarea id="rosterText" placeholder="ID&#9;Name&#9;Phone&#9;Email&#10;2023001&#9;&#24352;&#19977;&#9;+201234567890&#9;z@example.com&#10;2023002&#9;&#26446;&#22235;"></textarea></div>' +
       '<div class="row"><input type="file" id="rosterFile" accept=".csv,.txt,text/csv,text/plain" style="flex:1;min-width:200px">' +
       '<button class="btn" data-act="import">Add these students</button></div>' +
       '<div class="muted" style="margin-top:8px">Students without an ID get a short code automatically (for example S-K7F2M9). That code is what goes in the QR image.</div>' +
       (g && g.students.length ? '<div class="row" style="margin-top:12px"><button class="btn sec" data-act="print-qr">Print QR cards (' + g.students.length + ')</button><span class="muted">Print, then cut and give each student their card.</span></div>' : '') +
       '</div>' +
 
-      (g && g.students.length ? '<div class="card"><h2>3. Student list (' + g.students.length + ')</h2><div class="list"><table><thead><tr><th class="num">#</th><th>ID / code</th><th>Name</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' : '');
+      '<div class="card"><h2>3. Course details</h2>' +
+      '<div class="muted">These lines appear at the top of the Excel file and on every notice.</div>' +
+      '<div class="grid2">' +
+      '<label class="f">Institution<input id="setOrg" value="' + esc(set.org) + '" placeholder="Yango University"></label>' +
+      '<label class="f">Course<input id="setCourse" value="' + esc(set.course) + '" placeholder="Calculus 1"></label>' +
+      '<label class="f">Term<input id="setTerm" value="' + esc(set.term) + '" placeholder="Term 1, 2026-27"></label>' +
+      '<label class="f">Your name<input id="setTeacher" value="' + esc(set.teacher) + '" placeholder="Dr. Mostafa Khater"></label>' +
+      '</div>' +
+      '<div class="row" style="margin-top:10px"><button class="btn" data-act="save-settings">Save course details</button></div></div>' +
+
+      (g && g.students.length ? '<div class="card"><h2>4. Student list (' + g.students.length + ')</h2><div class="list"><table class="plain"><thead><tr><th class="num">#</th><th>ID</th><th>Name</th><th>Phone</th><th>Email</th><th class="num">Notices</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' : '');
   }
 
   /* ---------- scan ---------- */
@@ -13118,37 +13666,93 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   function viewRecords(g) {
     if (!g) return '<div class="card"><h2>Records</h2><div class="hint">Add a group and students first.</div></div>';
     var a = L.attendance(state, g.id);
+    var stats = L.classStats(a);
+    var flagged = L.flagged(a);
     var sel = '<div class="card"><h2>' + esc(g.name) + '</h2><div class="row">' +
       '<label class="f" style="flex:1;min-width:160px">Group<select data-change="group">' +
       state.groups.map(function (x) { return '<option value="' + x.id + '"' + (x.id === g.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') +
-      '</select></label><span class="muted">' + a.sessions.length + ' lecture' + (a.sessions.length === 1 ? '' : 's') + ' recorded · 3 absences = Not allowed</span></div></div>';
+      '</select></label><span class="muted">' + stats.students + ' students · ' + a.lectures + ' lectures · 2.5 marks each · attendance 40 of 100</span></div>' +
+      '<div class="row" style="margin-top:8px"><span class="badge ok">Average ' + stats.average + ' / 40</span>' +
+      '<span class="badge ' + (flagged.length ? 'bad' : 'ok') + '">' + flagged.length + ' at 3 absences</span>' +
+      '<span class="muted">Tap a lecture number to open it and correct it.</span></div></div>';
 
-    if (!a.sessions.length) return sel + '<div class="card"><div class="hint">No lectures recorded yet. Go to Scan, press "Start today\'s lecture", and scan the cards.</div></div>';
+    var alarm;
+    if (flagged.length) {
+      alarm = '<div class="card alarm"><h2>Cannot sit the final exam: ' + flagged.length + ' student' + (flagged.length === 1 ? '' : 's') + '</h2>' +
+        '<div class="muted">Three absences in the term. Every notice you issue is recorded with its date and the absence count at the time.</div>' +
+        '<div class="row" style="margin:12px 0"><button class="btn" data-act="print-notices">Print all notices (' + flagged.length + ')</button></div>' +
+        '<div class="notices">' + flagged.map(function (r) {
+          var st = L.findStudent(state, g.id, r.code) || {};
+          var hist = L.noticesOf(state, g.id, r.code);
+          var last = hist.length ? hist[hist.length - 1] : null;
+          return '<div class="noticeRow">' +
+            '<div class="noticeWho"><b>' + esc(r.name) + '</b> <span class="mono small">' + esc(r.code) + '</span>' +
+            '<div class="small">' + r.absent + ' absences &middot; ' + r.marks + ' / 40' + (st.phone ? ' &middot; ' + esc(st.phone) : ' &middot; no phone saved') + '</div>' +
+            (last ? '<div class="small tag">' + hist.length + ' notice' + (hist.length === 1 ? '' : 's') + ' &middot; last ' + L.longDate(last.at) + ' at ' + last.absent + ' absences (' + esc(last.method) + ')</div>'
+                  : '<div class="small tag warn">no notice yet</div>') +
+            '</div>' +
+            '<div class="noticeBtns">' +
+            (st.phone ? '<button class="btn" data-act="notice-sms" data-code="' + esc(r.code) + '">Message</button>'
+                      : '<button class="btn sec" data-act="edit-student" data-code="' + esc(r.code) + '">Add phone</button>') +
+            '<button class="btn sec" data-act="notice-print" data-code="' + esc(r.code) + '">Print</button>' +
+            '<button class="btn sec" data-act="notice-hand" data-code="' + esc(r.code) + '">Handed over</button>' +
+            '</div></div>';
+        }).join('') + '</div></div>';
+    } else {
+      alarm = '<div class="card"><h2>Cannot sit the final exam</h2><div class="muted">Nobody has three absences yet.</div></div>';
+    }
 
-    var head = '<tr><th>ID</th><th>Name</th>' + a.sessions.map(function (s, i) {
-      return '<th class="num" style="min-width:64px"><button style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer" data-act="open-session" data-id="' + s.id + '" title="Open this lecture">' +
-        'L' + (i + 1) + '<div class="muted" style="font-weight:400">' + esc(s.date.slice(5)) + '</div></button></th>';
-    }).join('') + '<th class="num">Present</th><th class="num">Absent</th><th>Status</th></tr>';
+    var heads = '';
+    for (var n = 1; n <= a.lectures; n++) heads += '<th class="lec" data-act="open-lecture" data-n="' + n + '" title="Open lecture ' + n + '">' + n + '</th>';
     var body = a.rows.map(function (r) {
-      return '<tr class="' + (r.status === 'Not allowed' ? 'notallowed' : '') + '"><td class="mono">' + esc(r.code) + '</td><td>' + esc(r.name) + '</td>' +
-        r.present.map(function (p) { return '<td class="num mono">' + (p ? L.hm(p.at) : '<span style="color:#c3c8d0">·</span>') + '</td>'; }).join('') +
-        '<td class="num">' + r.presentCount + '</td><td class="num">' + r.absentCount + '</td>' +
+      var cells = '';
+      for (var i = 0; i < a.lectures; i++) {
+        var c = r.cells[i];
+        cells += '<td class="lec tap' + (c ? ' yes' : '') + '" data-act="toggle-cell" data-code="' + esc(r.code) + '" data-n="' + (i + 1) + '" title="Tap to change">' + (c ? '&#10003;' : '&middot;') + '</td>';
+      }
+      return '<tr class="' + (r.status === 'Not allowed' ? 'notallowed' : '') + '">' +
+        '<td class="n">' + r.n + '</td>' +
+        '<td class="nm" title="' + esc(r.name) + '">' + esc(r.name) + '</td>' +
+        '<td class="id mono" title="' + esc(r.code) + '">' + esc(r.code) + '</td>' + cells +
+        '<td class="num">' + r.attended + '</td><td class="num">' + r.absent + '</td>' +
+        '<td class="num marks">' + r.marks + '</td>' +
         '<td class="stat"><span class="badge ' + (r.status === 'Not allowed' ? 'bad' : 'ok') + '">' + r.status + '</span></td></tr>';
     }).join('');
-    var table = '<div class="card"><h2>Attendance by lecture</h2><div class="muted" style="margin-bottom:6px">Times shown are when the card was scanned. Tap a lecture number to open that lecture and correct it.</div>' +
-      '<div style="overflow:auto;max-height:60vh"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></div>';
 
-    var ses = '<div class="card"><h2>Lectures</h2><table><thead><tr><th>#</th><th>Date</th><th>Name</th><th class="num">Present</th><th></th></tr></thead><tbody>' +
-      a.sessions.map(function (s, i) {
+    var noCard = '<div class="card"><h2>No card? Add a student by hand</h2>' +
+      '<div class="muted" style="margin-bottom:6px">Typed entries and grid taps are saved in the scan log as manual, with the time, so you can show later which attendances came from a card and which you corrected.</div>' +
+      '<div class="row"><input type="text" id="recManual" placeholder="Student ID or name" autocomplete="off" style="flex:1;min-width:180px">' +
+      '<button class="btn" data-act="rec-manual">Record</button></div></div>';
+
+    var grid = '<div class="card"><h2>Attendance by lecture</h2>' +
+      '<div class="muted" style="margin-bottom:6px">Swipe the grid sideways for the lectures. Number, name and ID stay in place.</div>' +
+      '<div class="gridwrap"><table class="att"><thead><tr><th class="n">#</th><th class="nm">Name</th><th class="id">ID</th>' +
+      heads + '<th class="num">Att</th><th class="num">Abs</th><th class="num">Marks /40</th><th>Status</th></tr></thead>' +
+      '<tbody>' + (body || '<tr><td colspan="' + (a.lectures + 7) + '" class="muted">No students yet.</td></tr>') + '</tbody></table></div></div>';
+
+    var term = '<div class="card"><h2>End of term list</h2>' +
+      '<div class="muted" style="margin-bottom:8px">Attendance marks: 2.5 for each of the ' + a.lectures + ' lectures, out of 40. Class average ' + stats.average + '.</div>' +
+      '<div class="gridwrap" style="max-height:none"><table class="att"><thead><tr><th class="n">#</th><th class="nm">Name</th><th class="id">ID</th>' +
+      '<th class="num">Attended</th><th class="num">Absent</th><th class="num">Marks /40</th><th>Status</th></tr></thead><tbody>' +
+      a.rows.map(function (r) {
+        return '<tr class="' + (r.status === 'Not allowed' ? 'notallowed' : '') + '">' +
+          '<td class="n">' + r.n + '</td><td class="nm">' + esc(r.name) + '</td><td class="id mono">' + esc(r.code) + '</td>' +
+          '<td class="num">' + r.attended + '</td><td class="num">' + r.absent + '</td><td class="num marks">' + r.marks + '</td>' +
+          '<td class="stat"><span class="badge ' + (r.status === 'Not allowed' ? 'bad' : 'ok') + '">' + r.status + '</span></td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+
+    var ses = '<div class="card"><h2>Lectures</h2><table><thead><tr><th>L#</th><th>Date</th><th>Name</th><th class="num">Present</th><th></th></tr></thead><tbody>' +
+      a.sessions.map(function (s) {
         var cnt = L.firstScans(state, s.id).length;
-        return '<tr><td class="num">' + (i + 1) + '</td>' +
+        return '<tr><td class="num"><input type="number" min="1" max="60" value="' + esc(s.lec || '') + '" data-act="ses-lec" data-id="' + s.id + '" style="padding:4px 6px;width:64px"></td>' +
           '<td><input type="date" value="' + esc(s.date) + '" data-act="ses-date" data-id="' + s.id + '" style="padding:4px 6px"></td>' +
           '<td><input type="text" value="' + esc(s.label) + '" data-act="ses-label" data-id="' + s.id + '" style="padding:4px 6px"></td>' +
           '<td class="num">' + cnt + '/' + g.students.length + '</td>' +
           '<td class="num" style="white-space:nowrap"><button class="btn sec" style="padding:4px 8px;font-size:12px" data-act="open-session" data-id="' + s.id + '">open</button> ' +
           '<button class="btn danger" style="padding:4px 8px;font-size:12px" data-act="del-session" data-id="' + s.id + '">delete</button></td></tr>';
-      }).join('') + '</tbody></table><div class="muted" style="margin-top:8px">Change a date or a name here and it saves straight away. Deleting a lecture deletes its scans.</div></div>';
-    return sel + table + ses;
+      }).join('') + '</tbody></table><div class="muted" style="margin-top:8px">L# is which lecture of the term it is. Change it to move a lecture into another column.</div></div>';
+
+    return sel + alarm + noCard + grid + term + ses;
   }
 
   /* ---------- export ---------- */
@@ -13156,7 +13760,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var a = g ? L.attendance(state, g.id) : { sessions: [], rows: [] };
     var totalScans = state.scans.filter(function (s) { return !s.dup; }).length;
     return '<div class="card"><h2>Excel file</h2>' +
-      '<div class="muted">One workbook: Summary (absences and status per student), one time grid and one 1-0 grid per group, a scan log with every timestamp, and the lecture list.</div>' +
+      '<div class="muted">One workbook: Summary for every group, then per group a 16-lecture grid with ticks and marks out of 40, the same grid with the scan times, a scan log, and the lecture list.</div>' +
       '<div class="row" style="margin-top:12px"><button class="btn big" data-act="dl-xlsx">Download Excel (.xlsx)</button></div>' +
       '<div class="row" style="margin-top:10px"><button class="btn sec" data-act="dl-csv">Download this group as CSV</button></div>' +
       '<div class="muted" style="margin-top:8px">' + (g ? esc(g.name) + ': ' + a.rows.length + ' students, ' + a.sessions.length + ' lectures, ' + totalScans + ' records in total.' : '') + '</div></div>' +
@@ -13197,6 +13801,27 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var pa = $('printArea');
     pa.innerHTML = html;
     if (!noPrint) setTimeout(function () { window.print(); }, 150);
+  }
+
+  function noticePage(g, code) {
+    var nt = L.noticeFor(state, g.id, code);
+    if (!nt) return '';
+    var hist = L.noticesOf(state, g.id, code);
+    return '<div class="letterPage">' +
+      nt.letter.map(function (line) { return line ? '<p>' + esc(line) + '</p>' : '<p class="gap"></p>'; }).join('') +
+      '<p class="gap"></p><p class="tiny">Notice ' + hist.length + ' for this student &middot; issued at ' + nt.absent + ' absences &middot; ' + L.longDate(Date.now()) + '</p>' +
+      '</div>';
+  }
+  function printNotice(g, code) {
+    var html = noticePage(g, code);
+    if (!html) { toast('Nothing to print.', 2500); return; }
+    $('printArea').innerHTML = html;
+    setTimeout(function () { window.print(); }, 150);
+  }
+  function printNotices(g, list) {
+    if (!list || !list.length) { toast('Nothing to print.', 2500); return; }
+    $('printArea').innerHTML = list.map(function (r) { return noticePage(g, r.code); }).join('');
+    setTimeout(function () { window.print(); }, 150);
   }
 
   /* ---------- downloads ---------- */
@@ -13264,6 +13889,53 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (!confirm('Remove ' + (st ? st.name : code) + ' and their attendance records?')) return;
       L.removeStudent(state, g.id, code); save(); render(); return;
     }
+    if (name === 'edit-student') { ui.editCode = el.getAttribute('data-code'); ui.tab = 'setup'; render(); return; }
+    if (name === 'cancel-edit') { ui.editCode = null; render(); return; }
+    if (name === 'save-student') {
+      if (!g) return;
+      var code0 = el.getAttribute('data-code');
+      var nm = ($('edName') && $('edName').value) || '';
+      var ph = ($('edPhone') && $('edPhone').value) || '';
+      var em = ($('edEmail') && $('edEmail').value) || '';
+      if (ph && !L.phoneOk(ph)) { toast('That phone number does not look right. Use digits with the country code.', 4000); return; }
+      if (em && !L.emailOk(em)) { toast('That email address does not look right.', 3500); return; }
+      L.updateStudent(state, g.id, code0, { name: nm, phone: ph, email: em });
+      save(); ui.editCode = null; render(); toast('Saved.', 2000); return;
+    }
+    if (name === 'save-settings') {
+      L.setSettings(state, {
+        org: ($('setOrg') || {}).value || '', course: ($('setCourse') || {}).value || '',
+        term: ($('setTerm') || {}).value || '', teacher: ($('setTeacher') || {}).value || ''
+      });
+      save(); render(); toast('Course details saved.', 2200); return;
+    }
+    if (name === 'notice-sms' || name === 'notice-print' || name === 'notice-hand') {
+      if (!g) return;
+      var c0 = el.getAttribute('data-code');
+      var nt = L.noticeFor(state, g.id, c0);
+      if (!nt) { toast('No student found.', 2500); return; }
+      var prev = L.noticeForAbsence(state, g.id, c0, nt.absent);
+      if (prev && !confirm('A notice at ' + nt.absent + ' absences was already recorded on ' + L.longDate(prev.at) + ' (' + prev.method + '). Record another one now?')) return;
+      var method = name === 'notice-sms' ? 'sent from phone' : (name === 'notice-print' ? 'printed' : 'handed over');
+      L.addNotice(state, g.id, c0, method, Date.now());
+      save();
+      if (name === 'notice-sms') {
+        var href = L.smsHref(nt);
+        toast('Recorded: notice to ' + nt.name + ' at ' + nt.absent + ' absences. Opening your messages.', 4000);
+        render();
+        if (href) window.location.href = href;
+        return;
+      }
+      if (name === 'notice-print') { printNotice(g, c0); render(); return; }
+      toast('Recorded: notice handed over to ' + nt.name + ' at ' + nt.absent + ' absences.', 3000); render(); return;
+    }
+    if (name === 'print-notices') {
+      if (!g) return;
+      var fl = L.flagged(L.attendance(state, g.id));
+      if (!fl.length) { toast('Nobody has three absences.', 2500); return; }
+      fl.forEach(function (r) { L.addNotice(state, g.id, r.code, 'printed', Date.now()); });
+      save(); printNotices(g, fl); render(); return;
+    }
     if (name === 'print-qr') { printCards(g); return; }
     if (name === 'new-session') {
       if (!g) { toast('Create a group first.', 2500); return; }
@@ -13293,10 +13965,49 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       if (!ui.sessionId) return;
       var c = el.getAttribute('data-code');
       if (!confirm('Undo the attendance of this student for this lecture?')) return;
-      state.scans = state.scans.filter(function (x) { return !(x.sessionId === ui.sessionId && x.code === c); });
-      save(); renderPresent(); toast('Removed.', 1800); return;
+      var hit = null;
+      state.scans.forEach(function (x) { if (!hit && !x.void && !x.dup && x.sessionId === ui.sessionId && x.code === c) hit = x; });
+      if (hit) L.voidScan(state, hit.id, Date.now(), 'removed by hand');
+      save(); renderPresent(); toast('Removed. The scan log keeps the correction with the time.', 2600); return;
     }
     if (name === 'open-session') { ui.sessionId = el.getAttribute('data-id'); ui.tab = 'scan'; render(); return; }
+    if (name === 'toggle-cell') {
+      if (!g) return;
+      var code = el.getAttribute('data-code'), lec = parseInt(el.getAttribute('data-n'), 10);
+      var who = L.findStudent(state, g.id, code);
+      var res = L.markCell(state, g.id, lec, code, Date.now());
+      save();
+      toast((res.action === 'added' ? 'Present: ' : 'Absent: ') + (who ? who.name : code) +
+        ' · Lecture ' + lec + ' · ' + L.hm(res.at) + (res.created ? ' · lecture created with today\'s date' : ''), 3000);
+      render(); return;
+    }
+    if (name === 'rec-manual') {
+      if (!g) return;
+      var inp = $('recManual'), txt = ((inp && inp.value) || '').trim();
+      if (!txt) return;
+      var st = L.findStudent(state, g.id, txt);
+      if (!st) {
+        var hits = g.students.filter(function (x) { return x.name === txt || x.name.indexOf(txt) === 0; });
+        if (hits.length === 1) st = hits[0];
+        else if (hits.length > 1) { toast('More than one student matches: ' + hits.slice(0, 3).map(function (h) { return h.name + ' ' + h.code; }).join(', '), 5000); return; }
+      }
+      if (!st) { toast('No student found: ' + txt, 3000); return; }
+      var target = null;
+      L.sessionsOf(state, g.id).forEach(function (x) { if (!target || (x.lec || 0) > (target.lec || 0)) target = x; });
+      if (!target) target = L.addSession(state, g.id, L.todayYmd(), 'Lecture 1');
+      var rr = L.addManual(state, target.id, st.code, Date.now());
+      save();
+      toast(rr.status === 'ok' ? ('Recorded: ' + st.name + ' · Lecture ' + (target.lec || '') + ' · ' + L.hm(rr.scan.at))
+        : (rr.status === 'duplicate' ? ('Already recorded: ' + st.name) : 'No student found'), 3000);
+      render(); return;
+    }
+    if (name === 'open-lecture') {
+      if (!g) return;
+      var want = parseInt(el.getAttribute('data-n'), 10), hit = null;
+      L.sessionsOf(state, g.id).forEach(function (x) { if (!hit && (x.lec || L.lecOf(x)) === want) hit = x; });
+      if (!hit) { toast('Lecture ' + want + ' has no session yet. Press "Start today\'s lecture" when you teach it.', 4000); return; }
+      ui.sessionId = hit.id; ui.tab = 'scan'; render(); return;
+    }
     if (name === 'del-session') {
       var id = el.getAttribute('data-id');
       if (!confirm('Delete this lecture and all its scans?')) return;
@@ -13333,6 +14044,11 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var a = el.getAttribute('data-act');
     if (a === 'ses-date') { L.updateSession(state, el.getAttribute('data-id'), { date: el.value }); save(); render(); return; }
     if (a === 'ses-label') { L.updateSession(state, el.getAttribute('data-id'), { label: el.value }); save(); render(); return; }
+    if (a === 'ses-lec') {
+      var sid = el.getAttribute('data-id'), nn = parseInt(el.value, 10);
+      state.sessions.forEach(function (x) { if (x.id === sid) x.lec = (nn > 0 ? nn : null); });
+      save(); render(); return;
+    }
     if (el.id === 'rosterFile' && el.files && el.files[0]) {
       var fr = new FileReader();
       fr.onload = function () { var t = $('rosterText'); if (t) t.value = fr.result; toast('File loaded. Press "Add these students".', 3500); };
@@ -13345,7 +14061,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var b = e.target.closest('[data-act]');
     if (!b) return;
     var a = b.getAttribute('data-act');
-    if (a === 'ses-date' || a === 'ses-label') return;
+    if (a === 'ses-date' || a === 'ses-label' || a === 'ses-lec') return;
     e.preventDefault();
     act(a, b);
   });
