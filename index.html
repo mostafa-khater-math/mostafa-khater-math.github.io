@@ -237,6 +237,32 @@ td{padding:9px 8px;border-bottom:1px solid #eef1f6}
   nav button{padding:10px 8px;font-size:12.5px;flex:1 1 0;border-radius:8px}
 }
 
+/* ================= motion ================= */
+@keyframes riseIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes softPulse{0%{box-shadow:0 0 0 0 rgba(26,86,219,.35)}70%{box-shadow:0 0 0 12px rgba(26,86,219,0)}100%{box-shadow:0 0 0 0 rgba(26,86,219,0)}}
+@keyframes alarmPulse{0%{box-shadow:0 0 0 0 rgba(180,35,24,.30)}60%{box-shadow:0 0 0 14px rgba(180,35,24,0)}100%{box-shadow:0 0 0 0 rgba(180,35,24,0)}}
+@keyframes tickPop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.18);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes slideTime{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+@keyframes barGrow{from{width:0}}
+
+main > .card{animation:riseIn .22s ease-out both}
+main > .card:nth-child(2){animation-delay:.04s}
+main > .card:nth-child(3){animation-delay:.07s}
+main > .card:nth-child(4){animation-delay:.10s}
+main > .card:nth-child(5){animation-delay:.13s}
+main > .card:nth-child(n+6){animation-delay:.15s}
+.card.alarm.hit{animation:alarmPulse .7s ease-out 1}
+.attbar{height:8px;border-radius:99px;background:#e8ecf4;overflow:hidden;margin:10px 0 2px}
+.attbar > i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2f6bff,#1a56db);animation:barGrow .5s cubic-bezier(.22,.8,.3,1) both}
+.attbar.red > i{background:linear-gradient(90deg,#f07167,#b42318)}
+td.lec.yes, td.lec.tap.yes{animation:tickPop .18s ease-out}
+#scanHead b{animation:slideTime .25s ease-out}
+#flash.ok.on{animation:softPulse .5s ease-out}
+#presentList tr.fresh{animation:riseIn .2s ease-out}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -13689,6 +13715,20 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     return g;
   }
   var toastTimer = null;
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function animateNumber(el, to, suffix, ms) {
+    if (!el) return;
+    if (REDUCED) { el.textContent = to + (suffix || ''); return; }
+    var from = 0, start = null, dur = ms || 420;
+    function step(ts) {
+      if (start === null) start = ts;
+      var p = Math.min(1, (ts - start) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = (Math.round((from + (to - from) * eased) * 10) / 10) + (suffix || '');
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
   function toast(msg, ms) {
     var t = $('toast'); if (!t) return;
     t.textContent = msg; t.className = 'on';
@@ -13958,6 +13998,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
 
   /* ---------- records ---------- */
   function viewRecords(g) {
+    var pulseAlarm = false;
     if (!g) return '<div class="card"><h2>Records</h2><div class="hint">Add a group and students first.</div></div>';
     var a = L.attendance(state, g.id);
     var stats = L.classStats(a);
@@ -13966,7 +14007,8 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       '<label class="f" style="flex:1;min-width:160px">Group<select data-change="group">' +
       state.groups.map(function (x) { return '<option value="' + x.id + '"' + (x.id === g.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') +
       '</select></label><span class="muted">' + stats.students + ' students · ' + a.recorded + ' of ' + a.lectures + ' lectures held · 2.5 marks each · term total 40 of 100</span></div>' +
-      '<div class="row" style="margin-top:8px"><span class="badge ok">Average ' + stats.average + ' / 40</span>' +
+      '<div class="attbar' + (stats.flagged ? ' red' : '') + '" title="' + a.recorded + ' of ' + a.lectures + ' lectures held"><i style="width:' + Math.round(a.recorded / a.lectures * 100) + '%"></i></div>' +
+      '<div class="row" style="margin-top:8px"><span class="badge ok">Average <b id="statAvg">' + stats.average + '</b> / 40</span>' +
       '<span class="badge ' + (flagged.length ? 'bad' : 'ok') + '">' + flagged.length + ' at 3 absences</span>' +
       '<span class="muted">Tap a lecture number to open it and correct it.</span></div></div>';
 
@@ -14052,6 +14094,14 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
           '<button class="btn danger" style="padding:4px 8px;font-size:12px" data-act="del-session" data-id="' + s.id + '">delete</button></td></tr>';
       }).join('') + '</tbody></table><div class="muted" style="margin-top:8px">L# is which lecture of the term it is. Change it to move a lecture into another column.</div></div>';
 
+    if (typeof viewRecords._lastFlagged === 'number' && flagged.length !== viewRecords._lastFlagged && flagged.length > 0) pulseAlarm = true;
+    viewRecords._lastFlagged = flagged.length;
+    setTimeout(function () {
+      var card = document.querySelector('.card.alarm');
+      if (card && pulseAlarm) { card.classList.add('hit'); setTimeout(function () { card.classList.remove('hit'); }, 900); }
+      var avg = document.getElementById('statAvg');
+      if (avg) animateNumber(avg, stats.average, '', 420);
+    }, 30);
     return sel + alarm + noCard + grid + term + ses;
   }
 
