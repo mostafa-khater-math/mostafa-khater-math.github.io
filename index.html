@@ -13146,6 +13146,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     s.lec = lec;
     return s;
   }
+  function setHeld(state, sessionId, held) {
+    var s = getSession(state, sessionId);
+    if (!s) return null;
+    s.held = !!held;
+    return s;
+  }
   function applyTermDates(state, groupId, dates) {
     var n = 0;
     dates.forEach(function (d, i) {
@@ -13254,6 +13260,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var k = s.sessionId + '|' + s.code;
       if (!byKey[k] || s.at < byKey[k].at) byKey[k] = s;
     });
+    var today = todayYmd();
+    var scanned = {};
+    state.scans.forEach(function (s) { if (!s.void) scanned[s.sessionId] = (scanned[s.sessionId] || 0) + 1; });
+    /* A lecture is held only if it has at least one scan or he marked it held.
+       A future-dated or unscanned lecture is not an absence for anybody. */
+    var isHeld = {};
+    for (var hk = 1; hk <= top; hk++) {
+      var hs = byLec[hk];
+      if (!hs) continue;
+      isHeld[hk] = !!(scanned[hs.id] || hs.held);
+    }
     var rows = g.students.map(function (st, i) {
       var cells = [];
       for (var n = 1; n <= top; n++) {
@@ -13262,7 +13279,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       }
       var attended = 0, absent = 0, recorded = 0;
       for (var q = 1; q <= top && q <= LECTURES; q++) {
-        if (!byLec[q]) continue;
+        if (!isHeld[q]) continue;
         recorded++;
         if (cells[q - 1]) attended++; else absent++;
       }
@@ -13275,9 +13292,15 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         status: absent >= 3 ? 'Not allowed' : 'OK'
       };
     });
-    var recCount = 0;
-    for (var rq = 1; rq <= top && rq <= LECTURES; rq++) if (byLec[rq]) recCount++;
-    return { group: g, sessions: sessions, rows: rows, lectures: LECTURES, maxLecture: top, recorded: recCount };
+    var recCount = 0, noRecord = [], upcoming = [];
+    for (var rq = 1; rq <= top && rq <= LECTURES; rq++) {
+      var rs = byLec[rq];
+      if (!rs) continue;
+      if (isHeld[rq]) { recCount++; continue; }
+      if (rs.date && rs.date <= today) noRecord.push({ lec: rq, date: rs.date, id: rs.id });
+      else upcoming.push({ lec: rq, date: rs.date || '', id: rs.id });
+    }
+    return { group: g, sessions: sessions, rows: rows, lectures: LECTURES, maxLecture: top, recorded: recCount, noRecord: noRecord, upcoming: upcoming };
   }
   function flagged(a) { return a.rows.filter(function (r) { return r.status === 'Not allowed'; }); }
   function classStats(a) {
@@ -13744,7 +13767,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     getGroup: getGroup, getGroupName: getGroupName, ensureGroup: ensureGroup, deleteGroup: deleteGroup,
     parseRoster: parseRoster, addStudents: addStudents, removeStudent: removeStudent, findStudent: findStudent,
     sessionsOf: sessionsOf, addSession: addSession, updateSession: updateSession, deleteSession: deleteSession,
-    getSession: getSession, nextLabel: nextLabel, ensureLecture: ensureLecture, applyTermDates: applyTermDates, shortDate: shortDate,
+    getSession: getSession, nextLabel: nextLabel, setHeld: setHeld, ensureLecture: ensureLecture, applyTermDates: applyTermDates, shortDate: shortDate,
     markScan: markScan, addManual: addManual, setScanTime: setScanTime,
     voidScan: voidScan, markCell: markCell, sessionForLecture: sessionForLecture,
     firstScans: firstScans, repeatCount: repeatCount, attendance: attendance,
@@ -14208,13 +14231,14 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     var maxLec = 0; a.sessions.forEach(function (x) { var k = x.lec || L.lecOf(x); if (k > maxLec) maxLec = k; });
     for (var li = 1; li <= maxLec; li++) termDatesText += (byLecH[li] && byLecH[li].date ? byLecH[li].date : '') + '\n';
     termDatesText = termDatesText.replace(/\n$/, '');
-    var ses = '<div class="card"><h2>Lectures</h2><table><thead><tr><th>L#</th><th>Date</th><th>Name</th><th class="num">Present</th><th></th></tr></thead><tbody>' +
+    var ses = '<div class="card"><h2>Lectures</h2><table><thead><tr><th>L#</th><th>Date</th><th>Name</th><th class="num">Present</th><th class="num">Held</th><th></th></tr></thead><tbody>' +
       a.sessions.map(function (s) {
         var cnt = L.firstScans(state, s.id).length;
         return '<tr><td class="num"><input type="number" min="1" max="60" value="' + esc(s.lec || '') + '" data-act="ses-lec" data-id="' + s.id + '" style="padding:4px 6px;width:64px"></td>' +
           '<td><input type="date" value="' + esc(s.date) + '" data-act="ses-date" data-id="' + s.id + '" style="padding:4px 6px"></td>' +
           '<td><input type="text" value="' + esc(s.label) + '" data-act="ses-label" data-id="' + s.id + '" style="padding:4px 6px"></td>' +
           '<td class="num">' + cnt + '/' + g.students.length + '</td>' +
+          '<td class="num"><label class="heldBox" title="Count this lecture as held even without scans"><input type="checkbox" data-act="ses-held" data-id="' + s.id + '"' + ((s.held || L.firstScans(state, s.id).length) ? ' checked' : '') + '> held</label></td>' +
           '<td class="num" style="white-space:nowrap"><button class="btn sec" style="padding:4px 8px;font-size:12px" data-act="open-session" data-id="' + s.id + '">open</button> ' +
           '<button class="btn danger" style="padding:4px 8px;font-size:12px" data-act="del-session" data-id="' + s.id + '">delete</button></td></tr>';
       }).join('') + '</tbody></table><div class="muted" style="margin-top:8px">L# is which lecture of the term it is. Change it to move a lecture into another column.</div></div>';
@@ -14227,7 +14251,14 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       var avg = document.getElementById('statAvg');
       if (avg) animateNumber(avg, stats.average, '', 420);
     }, 30);
-    return sel + alarm + noCard + grid + term + lecPanel + termDates + ses;
+    var pending = '';
+    if ((a.upcoming && a.upcoming.length) || (a.noRecord && a.noRecord.length)) {
+      pending = '<div class="card"><h2>Not counted yet</h2><div class="muted">Only lectures with records count as held. These do not count as absences for anybody.</div>' +
+        (a.upcoming.length ? '<div class="muted" style="margin-top:8px"><b>' + a.upcoming.length + ' scheduled</b>: ' + a.upcoming.map(function (x) { return 'L' + x.lec + (x.date ? ' ' + L.shortDate(x.date) : ''); }).join(', ') + '</div>' : '') +
+        (a.noRecord.length ? '<div class="muted" style="margin-top:6px"><b>' + a.noRecord.length + ' past with no records</b>: ' + a.noRecord.map(function (x) { return 'L' + x.lec + ' ' + L.shortDate(x.date); }).join(', ') + ' - open the lecture and record it, or mark it as not held.</div>' : '') +
+        '</div>';
+    }
+    return sel + alarm + pending + noCard + grid + term + lecPanel + termDates + ses;
   }
 
   /* ---------- export ---------- */
@@ -14732,6 +14763,12 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     if (ch === 'group') { ui.groupId = el.value; ui.sessionId = null; localStorage.setItem(GKEY, el.value); render(); return; }
     if (ch === 'session') { ui.sessionId = el.value || null; renderPresent(); return; }
     var a = el.getAttribute('data-act');
+    if (a === 'ses-held') {
+      L.setHeld(state, el.getAttribute('data-id'), el.checked);
+      save(); render();
+      toast(el.checked ? 'This lecture now counts as held.' : 'This lecture no longer counts as held.', 2500);
+      return;
+    }
     if (a === 'stu-major') {
       var g2 = curGroup();
       if (!g2) return;
