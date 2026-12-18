@@ -13567,6 +13567,51 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   }
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  /* ---------- two-device merge ---------- */
+  function mergeForSync(local, remote) {
+    if (!remote || !remote.groups) return clone(local);
+    var out = clone(local);
+    out.notices = out.notices || [];
+    (remote.groups || []).forEach(function (rg) {
+      var g = null;
+      for (var i = 0; i < out.groups.length; i++) {
+        if (out.groups[i].name.toLowerCase() === String(rg.name || '').toLowerCase()) g = out.groups[i];
+      }
+      if (!g) { out.groups.push(clone(rg)); return; }
+      var byCode = {};
+      g.students.forEach(function (s) { byCode[String(s.code).toLowerCase()] = s; });
+      (rg.students || []).forEach(function (rs) {
+        var have = byCode[String(rs.code).toLowerCase()];
+        if (!have) { g.students.push(clone(rs)); return; }
+        /* newest manual edit wins for the contact fields */
+        var lt = have.updatedAt || 0, rt = rs.updatedAt || 0;
+        if (rt > lt) { have.name = rs.name; have.phone = rs.phone || ''; have.email = rs.email || ''; have.updatedAt = rt; }
+      });
+    });
+    var nameToId = {};
+    out.groups.forEach(function (g) { nameToId[g.name.toLowerCase()] = g.id; });
+    var remoteGroupName = {};
+    (remote.groups || []).forEach(function (g) { remoteGroupName[g.id] = g.name.toLowerCase(); });
+    (remote.sessions || []).forEach(function (rs) {
+      if (out.sessions.some(function (s) { return s.id === rs.id; })) return;
+      var gname = remoteGroupName[rs.groupId];
+      var localId = gname ? nameToId[gname] : null;
+      out.sessions.push({ id: rs.id, groupId: localId || rs.groupId, date: rs.date, label: rs.label, lec: rs.lec || null, createdAt: rs.createdAt || Date.now() });
+    });
+    (remote.scans || []).forEach(function (rs) {
+      if (out.scans.some(function (s) { return s.id === rs.id; })) return;
+      out.scans.push(clone(rs));
+    });
+    (remote.notices || []).forEach(function (rn) {
+      if (out.notices.some(function (n) { return n.id === rn.id; })) return;
+      out.notices.push(clone(rn));
+    });
+    if ((remote.settingsAt || 0) > (out.settingsAt || 0) && remote.settings) {
+      out.settings = clone(remote.settings);
+      out.settingsAt = remote.settingsAt;
+    }
+    return out;
+  }
   function mergeStates(a, b) {
     var out = clone(a);
     (b.groups || []).forEach(function (bg) {
@@ -13599,7 +13644,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     voidScan: voidScan, markCell: markCell, sessionForLecture: sessionForLecture,
     firstScans: firstScans, repeatCount: repeatCount, attendance: attendance,
     csvForGroup: csvForGroup, toCsv: toCsv, buildXlsx: buildXlsx, mergeStates: mergeStates,
-    migrate: migrate, lecOf: lecOf, lectureMap: lectureMap, maxLecture: maxLecture, flagged: flagged, classStats: classStats,
+    mergeForSync: mergeForSync, migrate: migrate, lecOf: lecOf, lectureMap: lectureMap, maxLecture: maxLecture, flagged: flagged, classStats: classStats,
     updateStudent: updateStudent, settingsOf: settingsOf, setSettings: setSettings, noticeFor: noticeFor,
     smsHref: smsHref, mailtoHref: mailtoHref, longDate: longDate, normPhone: normPhone, phoneOk: phoneOk, emailOk: emailOk,
     addNotice: addNotice, noticesOf: noticesOf, noticeForAbsence: noticeForAbsence, noticesAll: noticesAll, classNotice: classNotice,
@@ -13628,6 +13673,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   }
   function save() {
     try { L.syncNotices(state); } catch (e) {}
+    try { if (localStorage.getItem(SKEY)) localStorage.setItem(PENDKEY, '1'); } catch (e) {}
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Could not save in this browser: ' + e.message, 6000); }
     var d = new Date();
     var el = document.getElementById('saveInfo');
@@ -14019,6 +14065,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       '<div class="row" style="margin-top:10px"><button class="btn sec" data-act="dl-csv">Download this group as CSV</button></div>' +
       '<div class="muted" style="margin-top:8px">' + (g ? esc(g.name) + ': ' + a.rows.length + ' students, ' + a.sessions.length + ' lectures, ' + totalScans + ' records in total.' : '') + '</div></div>' +
 
+      viewSync() +
       '<div class="card"><h2>Backup</h2>' +
       '<div class="warnbox">Everything is stored inside this browser on this device. Clearing browsing data, or using a different browser or device, gives you an empty program. Download a backup after each lecture and keep it with your course files.</div>' +
       '<div class="row" style="margin-top:12px"><button class="btn sec" data-act="dl-backup">Download backup (.json)</button>' +
@@ -14134,6 +14181,89 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     setTimeout(function () { window.print(); }, 150);
   }
 
+  /* ---------- sync through a Google Sheet web app ---------- */
+  var SKEY = 'qr_sync_url', LASTKEY = 'qr_sync_last', PENDKEY = 'qr_sync_pending';
+  function syncUrl() { return (localStorage.getItem(SKEY) || '').trim(); }
+  function syncState() {
+    var last = parseInt(localStorage.getItem(LASTKEY) || '0', 10);
+    return { url: syncUrl(), last: last, pending: localStorage.getItem(PENDKEY) === '1' };
+  }
+  function setSyncStatus(text, bad) {
+    var el = $('syncStatus');
+    if (el) { el.textContent = text; el.className = 'syncStatus' + (bad ? ' bad' : ''); }
+    var chip = $('syncChip');
+    if (chip) {
+      var st = syncState();
+      chip.textContent = st.url ? (st.last ? 'Synced ' + L.hm(st.last) : 'Not synced yet') : 'Sync off';
+      chip.className = 'syncChip' + (st.pending ? ' pending' : '');
+    }
+  }
+  function markPending(on) {
+    if (on) localStorage.setItem(PENDKEY, '1'); else localStorage.removeItem(PENDKEY);
+    setSyncStatus(syncState().url ? (on ? 'Changes waiting to sync' : 'Up to date') : 'Sync is off. Set the web app URL in Save / Export.');
+  }
+  function syncCall(url, body) {
+    var opts = body
+      ? { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' }
+      : { method: 'GET', redirect: 'follow' };
+    return fetch(url + (body ? '' : '?op=read&t=' + Date.now()), opts)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (txt) {
+        var d;
+        try { d = JSON.parse(txt); } catch (e) { throw new Error('the web app did not answer with JSON'); }
+        if (d.error) throw new Error(d.error);
+        return d;
+      });
+  }
+  function syncNow(manual) {
+    var url = syncUrl();
+    if (!url) {
+      if (manual) toast('Paste the web app URL first.', 3000);
+      return Promise.resolve(false);
+    }
+    if (!navigator.onLine) {
+      setSyncStatus('Offline. Changes stay on this device and sync when the connection returns.');
+      return Promise.resolve(false);
+    }
+    setSyncStatus('Syncing…');
+    var before = JSON.stringify({ g: state.groups.length, s: state.scans.length });
+    return syncCall(url)
+      .then(function (remote) {
+        var remoteState = remote && remote.state ? remote.state : null;
+        var merged = L.mergeForSync(state, remoteState);
+        var mergedJson = JSON.stringify(merged);
+        if (mergedJson !== JSON.stringify(state)) { state = merged; save(); render(); }
+        return syncCall(url, { op: 'write', at: Date.now(), state: state });
+      })
+      .then(function () {
+        localStorage.setItem(LASTKEY, String(Date.now()));
+        localStorage.removeItem(PENDKEY);
+        var after = JSON.stringify({ g: state.groups.length, s: state.scans.length });
+        setSyncStatus('Synced ' + L.hm(Date.now()) + (before !== after ? ' · new records merged in' : ' · up to date'));
+        if (manual) toast('Synced. ' + state.scans.length + ' records on this device.', 3000);
+        return true;
+      })
+      .catch(function (e) {
+        localStorage.setItem(PENDKEY, '1');
+        setSyncStatus('Sync failed: ' + e.message + '. Your work is saved here; it will sync next time.', true);
+        if (manual) toast('Sync failed: ' + e.message, 5000);
+        return false;
+      });
+  }
+  function viewSync() {
+    var st = syncState();
+    return '<div class="card"><h2>Sync between devices</h2>' +
+      '<div class="muted">One Google Sheet in your own account holds the data. The phone and the computer both read and write it, so the same students and lectures appear on both.</div>' +
+      '<div class="muted" style="margin-top:6px">Leave the box empty to keep working on this device only.</div>' +
+      '<label class="f" style="margin-top:10px">Web app URL<input id="syncUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(st.url) + '"></label>' +
+      '<div class="row" style="margin-top:10px">' +
+      '<button class="btn" data-act="sync-save">Save address</button>' +
+      '<button class="btn sec" data-act="sync-now">Sync now</button>' +
+      '<button class="btn sec" data-act="sync-off">Turn sync off</button></div>' +
+      '<div class="syncStatus" id="syncStatus">' + (st.url ? (st.last ? 'Last sync ' + L.longDate(st.last) + ' ' + L.hm(st.last) : 'Not synced yet') + (st.pending ? ' · changes waiting' : '') : 'Sync is off.') + '</div>' +
+      '</div>';
+  }
+
   /* ---------- downloads ---------- */
   function download(name, blob) {
     var a = document.createElement('a');
@@ -14210,9 +14340,12 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       if (ph && !L.phoneOk(ph)) { toast('That phone number does not look right. Use digits with the country code.', 4000); return; }
       if (em && !L.emailOk(em)) { toast('That email address does not look right.', 3500); return; }
       L.updateStudent(state, g.id, code0, { name: nm, phone: ph, email: em });
+      var edited = L.findStudent(state, g.id, code0);
+      if (edited) edited.updatedAt = Date.now();
       save(); ui.editCode = null; render(); toast('Saved.', 2000); return;
     }
     if (name === 'save-settings') {
+      state.settingsAt = Date.now();
       L.setSettings(state, {
         org: ($('setOrg') || {}).value || '', course: ($('setCourse') || {}).value || '',
         term: ($('setTerm') || {}).value || '', teacher: ($('setTeacher') || {}).value || ''
@@ -14348,6 +14481,18 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       if (!confirm('Delete this lecture and all its scans?')) return;
       L.deleteSession(state, id); if (ui.sessionId === id) ui.sessionId = null; save(); render(); return;
     }
+    if (name === 'sync-save') {
+      var u = (($('syncUrl') || {}).value || '').trim();
+      if (u && !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_\-]+\/exec$/.test(u)) {
+        toast('That does not look like the web app URL. It ends with /exec and starts with https://script.google.com/macros/s/', 6000); return;
+      }
+      if (u) localStorage.setItem(SKEY, u); else localStorage.removeItem(SKEY);
+      save(); render(); toast(u ? 'Sync address saved.' : 'Sync turned off.', 2500);
+      if (u) syncNow(false);
+      return;
+    }
+    if (name === 'sync-now') { syncNow(true); return; }
+    if (name === 'sync-off') { localStorage.removeItem(SKEY); localStorage.removeItem(PENDKEY); render(); toast('Sync turned off on this device.', 2500); return; }
     if (name === 'dl-xlsx') { dlXlsx(); return; }
     if (name === 'dl-csv') { dlCsv(); return; }
     if (name === 'dl-backup') { dlBackup(); return; }
@@ -14405,6 +14550,11 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
 
   render();
   save();
+  setTimeout(function () { if (syncUrl()) syncNow(false); }, 1200);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden' && syncUrl()) syncNow(false);
+  });
+  window.addEventListener('online', function () { if (syncUrl()) syncNow(false); });
 
   /* Test hook: lets the automated tests drive the same code the buttons drive. */
   window.__QRAPP = {
@@ -14413,6 +14563,9 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     setTab: function (t) { ui.tab = t; render(); },
     noticePage: function (code) { return noticePage(curGroup(), code); },
     loadForTest: function (st, gid) { state = st; ui.groupId = gid; render(); },
+    syncNow: function (manual) { return syncNow(manual); },
+    syncState: function () { return syncState(); },
+    setSyncUrl: function (u) { localStorage.setItem(SKEY, u); },
     statementPage: function (code) { return statementPage(curGroup(), code); },
     render: render,
     act: act,
