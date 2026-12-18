@@ -304,6 +304,12 @@ table.att th.id,table.att td.id{left:172px;width:76px;min-width:76px;max-width:7
   table.att th.id,table.att td.id{left:164px;width:74px;min-width:74px;max-width:74px}
 }
 
+/* lecture header: number over date */
+table.att th.lec{white-space:normal;line-height:1.15;padding:6px 2px;text-align:center}
+table.att th.lec .lecDate{display:block;font-size:9px;font-weight:600;color:#475467;letter-spacing:0;margin-top:2px}
+table.att th.lec,table.att td.lec{width:38px;min-width:38px;max-width:38px}
+@media (max-width:430px){table.att th.lec,table.att td.lec{width:36px;min-width:36px;max-width:36px}}
+
 </style>
 </head>
 <body>
@@ -13132,6 +13138,30 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     state.sessions.push(s);
     return s;
   }
+  function ensureLecture(state, groupId, lec) {
+    var hit = null;
+    sessionsOf(state, groupId).forEach(function (x) { if (!hit && (x.lec || lecOf(x)) === lec) hit = x; });
+    if (hit) return hit;
+    var s = addSession(state, groupId, '', 'Lecture ' + lec);
+    s.lec = lec;
+    return s;
+  }
+  function applyTermDates(state, groupId, dates) {
+    var n = 0;
+    dates.forEach(function (d, i) {
+      var lec = i + 1;
+      if (lec > 60) return;
+      var s = ensureLecture(state, groupId, lec);
+      s.date = String(d || '').trim();
+      n++;
+    });
+    return n;
+  }
+  function shortDate(d) {
+    if (!d) return '';
+    var m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? (m[2] + '-' + m[3]) : String(d);
+  }
   function updateSession(state, id, patch) {
     state.sessions.forEach(function (s) { if (s.id === id) { if (patch.date) s.date = patch.date; if (patch.label != null) s.label = patch.label; } });
   }
@@ -13523,7 +13553,12 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       rows.push({ h: 18, cells: [C('Lectures held: ' + a.recorded + ' of ' + LECTURES + ' \u00b7 Generated ' + stamp + (set.teacher ? ' \u00b7 ' + set.teacher : ''), ST.sub)] });
       rows.push({ h: 8, cells: [C('')] });
       var hd = ['#', 'Major', 'Name', 'ID'];
-      for (var n = 1; n <= a.lectures; n++) hd.push(mode === 'times' ? ('L' + n) : ('Lecture ' + n));
+      var byLecX = {};
+      a.sessions.forEach(function (x) { var k = x.lec || lecOf(x); if (k && !byLecX[k]) byLecX[k] = x; });
+      for (var n = 1; n <= a.lectures; n++) {
+        var dx = byLecX[n] && byLecX[n].date ? ' (' + byLecX[n].date + ')' : '';
+        hd.push(mode === 'times' ? ('L' + n + dx) : ('Lecture ' + n + dx));
+      }
       hd = hd.concat(['Held', 'Attended', 'Absent', 'Marks earned', 'Marks avail.', 'Status']);
       rows.push({ h: 34, cells: hd.map(function (x) { return C(x, ST.head); }) });
       a.rows.forEach(function (r, i) {
@@ -13709,7 +13744,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     getGroup: getGroup, getGroupName: getGroupName, ensureGroup: ensureGroup, deleteGroup: deleteGroup,
     parseRoster: parseRoster, addStudents: addStudents, removeStudent: removeStudent, findStudent: findStudent,
     sessionsOf: sessionsOf, addSession: addSession, updateSession: updateSession, deleteSession: deleteSession,
-    getSession: getSession, nextLabel: nextLabel,
+    getSession: getSession, nextLabel: nextLabel, ensureLecture: ensureLecture, applyTermDates: applyTermDates, shortDate: shortDate,
     markScan: markScan, addManual: addManual, setScanTime: setScanTime,
     voidScan: voidScan, markCell: markCell, sessionForLecture: sessionForLecture,
     firstScans: firstScans, repeatCount: repeatCount, attendance: attendance,
@@ -13731,7 +13766,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   var KEY = 'qr_attendance_v1';
   var GKEY = 'qr_attendance_lastgroup';
   var state = loadState();
-  var ui = { tab: 'setup', groupId: localStorage.getItem(GKEY) || null, sessionId: null, scanning: false, lastSeen: {}, stream: null, lastResult: null, editCode: null };
+  var ui = { tab: 'setup', groupId: localStorage.getItem(GKEY) || null, sessionId: null, scanning: false, lastSeen: {}, stream: null, lastResult: null, editCode: null, lecEdit: null };
 
   function loadState() {
     var s = null;
@@ -13897,7 +13932,8 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       state.groups.map(function (x) { return '<option value="' + x.id + '"' + (x.id === g.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') +
       '</select></label>' +
       '<label class="f" style="flex:1;min-width:160px">Lecture<select data-change="session">' + (opts || '<option value="">No lecture yet</option>') + '</select></label>' +
-      '<button class="btn" data-act="new-session">Start today\'s lecture</button>' +
+      '<label class="f" style="min-width:150px">Date of the new lecture<input type="date" id="newLecDate" value="' + L.todayYmd() + '"></label>' +
+      '<button class="btn" data-act="new-session">Start this lecture</button>' +
       '</div>';
     if (ses) {
       head += '<div class="muted" style="margin-top:8px">Scanning into <b>' + esc(ses.date + ' · ' + ses.label) + '</b>. If this is a different group or a different lecture, change it above first.</div>';
@@ -14062,6 +14098,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   /* ---------- records ---------- */
   function viewRecords(g) {
     var pulseAlarm = false;
+    var termDatesText = '';
     if (!g) return '<div class="card"><h2>Records</h2><div class="hint">Add a group and students first.</div></div>';
     var a = L.attendance(state, g.id);
     var stats = L.classStats(a);
@@ -14107,8 +14144,14 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       alarm = '<div class="card"><h2>Cannot sit the final exam</h2><div class="muted">Nobody has three absences yet.</div></div>';
     }
 
+    var byLecH = {};
+    a.sessions.forEach(function (x) { var k = x.lec || L.lecOf(x); if (k && !byLecH[k]) byLecH[k] = x; });
     var heads = '';
-    for (var n = 1; n <= a.lectures; n++) heads += '<th class="lec" data-act="open-lecture" data-n="' + n + '" title="Open lecture ' + n + '">' + n + '</th>';
+    for (var n = 1; n <= a.lectures; n++) {
+      var sx = byLecH[n];
+      heads += '<th class="lec" data-act="lec-panel" data-n="' + n + '" title="' + (sx && sx.date ? sx.date : 'no date yet') + '">' + n +
+        '<span class="lecDate">' + (sx && sx.date ? L.shortDate(sx.date) : '') + '</span></th>';
+    }
     var body = a.rows.map(function (r) {
       var cells = '';
       for (var i = 0; i < a.lectures; i++) {
@@ -14147,6 +14190,24 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
           '<td class="stat"><span class="badge ' + (r.status === 'Not allowed' ? 'bad' : 'ok') + '">' + r.status + '</span></td></tr>';
       }).join('') + '</tbody></table></div></div>';
 
+    var lecPanel = '';
+    if (ui.lecEdit) {
+      var ln = ui.lecEdit, ls = byLecH[ln] || null;
+      lecPanel = '<div class="card lecPanel"><h2>Lecture ' + ln + '</h2>' +
+        '<div class="muted">Change the date of this lecture. Attendance already recorded stays exactly as it is.</div>' +
+        '<div class="row" style="margin-top:10px"><label class="f" style="flex:1;min-width:170px">Date<input type="date" id="lecDate" value="' + esc(ls ? ls.date : '') + '"></label>' +
+        '<button class="btn" data-act="lec-save" data-n="' + ln + '">Save date</button>' +
+        (ls ? '<button class="btn sec" data-act="open-lecture" data-n="' + ln + '">Open this lecture</button>' : '') +
+        '<button class="btn sec" data-act="lec-close">Close</button></div></div>';
+    }
+    var termDates = '<div class="card"><h2>Term dates</h2>' +
+      '<div class="muted">One date per line, in lecture order. Line 1 is Lecture 1. Blank lines are skipped and keep the lecture without a date.</div>' +
+      '<div style="margin:10px 0"><textarea id="termDates" style="min-height:120px" placeholder="2026-09-07&#10;2026-09-14&#10;2026-09-21">' + esc(termDatesText) + '</textarea></div>' +
+      '<div class="row"><button class="btn" data-act="term-dates">Save all dates</button><span class="muted">Changing a date never changes attendance, lecture numbers or marks.</span></div></div>';
+
+    var maxLec = 0; a.sessions.forEach(function (x) { var k = x.lec || L.lecOf(x); if (k > maxLec) maxLec = k; });
+    for (var li = 1; li <= maxLec; li++) termDatesText += (byLecH[li] && byLecH[li].date ? byLecH[li].date : '') + '\n';
+    termDatesText = termDatesText.replace(/\n$/, '');
     var ses = '<div class="card"><h2>Lectures</h2><table><thead><tr><th>L#</th><th>Date</th><th>Name</th><th class="num">Present</th><th></th></tr></thead><tbody>' +
       a.sessions.map(function (s) {
         var cnt = L.firstScans(state, s.id).length;
@@ -14166,7 +14227,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       var avg = document.getElementById('statAvg');
       if (avg) animateNumber(avg, stats.average, '', 420);
     }, 30);
-    return sel + alarm + noCard + grid + term + ses;
+    return sel + alarm + noCard + grid + term + lecPanel + termDates + ses;
   }
 
   /* ---------- export ---------- */
@@ -14531,7 +14592,8 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
           ui.sessionId = lastToday.id; ui.tab = 'scan'; render(); return;
         }
       }
-      var s = L.addSession(state, g.id, L.todayYmd(), L.nextLabel(state, g.id));
+      var chosenDate = (($('newLecDate') || {}).value || L.todayYmd());
+      var s = L.addSession(state, g.id, chosenDate, L.nextLabel(state, g.id));
       ui.sessionId = s.id; save();
       ui.tab = 'scan';
       render(); toast('Opened ' + s.label + ' · ' + s.date, 2500); return;
@@ -14585,6 +14647,37 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       toast(rr.status === 'ok' ? ('Recorded: ' + st.name + ' · Lecture ' + (target.lec || '') + ' · ' + L.hm(rr.scan.at))
         : (rr.status === 'duplicate' ? ('Already recorded: ' + st.name) : 'No student found'), 3000);
       render(); return;
+    }
+    if (name === 'lec-panel') { ui.lecEdit = parseInt(el.getAttribute('data-n'), 10); render(); return; }
+    if (name === 'lec-close') { ui.lecEdit = null; render(); return; }
+    if (name === 'lec-save') {
+      if (!g) return;
+      var ln2 = parseInt(el.getAttribute('data-n'), 10);
+      var dv = (($('lecDate') || {}).value || '').trim();
+      var sess2 = L.ensureLecture(state, g.id, ln2);
+      sess2.date = dv;
+      ui.lecEdit = null;
+      save(); render();
+      toast('Lecture ' + ln2 + ' is now ' + (dv || 'undated') + '. Attendance unchanged.', 3500);
+      return;
+    }
+    if (name === 'term-dates') {
+      if (!g) return;
+      var raw = (($('termDates') || {}).value || '').replace(/\r/g, '');
+      var lines = raw.split('\n').map(function (x) { return x.trim(); });
+      var clean = [], bad = 0;
+      lines.forEach(function (x) {
+        if (!x) { clean.push(''); return; }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(x)) { bad++; return; }
+        clean.push(x);
+      });
+      if (bad) { toast(bad + ' line(s) are not dates in the form 2026-09-07. Nothing was saved.', 6000); return; }
+      while (clean.length && !clean[clean.length - 1]) clean.pop();
+      if (!clean.length) { toast('Nothing to save.', 2500); return; }
+      var n2 = L.applyTermDates(state, g.id, clean);
+      save(); render();
+      toast(n2 + ' lecture date(s) saved. Attendance untouched.', 4000);
+      return;
     }
     if (name === 'open-lecture') {
       if (!g) return;
