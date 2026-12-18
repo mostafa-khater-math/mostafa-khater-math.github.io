@@ -324,6 +324,22 @@ input.majIn{font-size:12.5px;padding:6px 4px}
   input.majIn{font-size:11.5px}
 }
 
+/* freeze only the row number and the student ID; major and name scroll */
+table.att th.maj,table.att td.maj{position:static;left:auto;z-index:auto}
+table.att th.nm,table.att td.nm{position:static;left:auto;z-index:auto}
+table.att th.n,table.att td.n{position:sticky;left:0;z-index:4;width:26px;min-width:26px;max-width:26px}
+table.att th.id,table.att td.id{position:sticky;left:26px;z-index:4;width:88px;min-width:88px;max-width:88px;box-shadow:2px 0 0 var(--line)}
+table.att thead th.n,table.att thead th.id{z-index:9;background:#fafbfc}
+tr.notallowed td.n,tr.notallowed td.id{background:#fdecec}
+table.att th.maj,table.att td.maj{width:150px;min-width:150px;max-width:150px}
+table.att th.nm,table.att td.nm{width:84px;min-width:84px;max-width:84px}
+@media (max-width:430px){
+  table.att th.n,table.att td.n{width:24px;min-width:24px;max-width:24px}
+  table.att th.id,table.att td.id{left:24px;width:84px;min-width:84px;max-width:84px}
+  table.att th.maj,table.att td.maj{width:110px;min-width:110px;max-width:110px}
+  table.att th.nm,table.att td.nm{width:70px;min-width:70px;max-width:70px}
+}
+
 </style>
 </head>
 <body>
