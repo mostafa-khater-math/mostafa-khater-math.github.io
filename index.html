@@ -12715,6 +12715,20 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function longDate(ms) { var d = new Date(ms); return d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+  function missedLectures(state, groupId, code) {
+    var a = attendance(state, groupId), row = null;
+    a.rows.forEach(function (r) { if (r.code === code) row = r; });
+    if (!row) return [];
+    var byLec = {};
+    a.sessions.forEach(function (s) { var n = s.lec || lecOf(s); if (n && !byLec[n]) byLec[n] = s; });
+    var out = [];
+    for (var i = 1; i <= LECTURES; i++) {
+      var ses = byLec[i];
+      if (!ses) continue;
+      if (!row.cells[i - 1]) out.push({ lec: i, date: ses.date, label: ses.label });
+    }
+    return out;
+  }
   function noticeFor(state, groupId, code, atMs) {
     var g = getGroup(state, groupId); if (!g) return null;
     var a = attendance(state, groupId), row = null;
@@ -12724,10 +12738,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var set = settingsOf(state);
     var when = longDate(atMs || Date.now());
     var who = row.name;
-    var subject = 'Attendance warning: ' + (set.course || g.name) + ' - ' + who;
-    var sms = 'Attendance warning' + (set.course ? ' - ' + set.course : '') + ' (' + g.name + '). Dear ' + who + ', our records show ' +
-      row.absent + ' absences in ' + LECTURES + ' lectures, which means you may not sit the final exam. Please contact me this week to discuss.' +
-      (set.teacher ? ' ' + set.teacher : '');
+    var missed = missedLectures(state, groupId, code);
+    var enList = missed.map(function (m) { return 'Lecture ' + m.lec + ' (' + m.date + ')'; }).join(', ');
+    var zhList = missed.map(function (m) { return '\u7b2c' + m.lec + '\u8bb2\uff08' + m.date + '\uff09'; }).join('\u3001');
+    var subject = 'Attendance warning / \u8003\u52e4\u8b66\u544a: ' + (set.course || g.name) + ' - ' + who;
+    var sms = 'Attendance warning - ' + (set.course ? set.course + ' ' : '') + '(' + g.name + '). ' + who + ' (' + row.code + '): ' +
+      row.absent + ' absences in ' + LECTURES + ' lectures, so you may not sit the final exam. Missed: ' + (enList || 'none recorded') +
+      '. Please contact me this week.' + (set.teacher ? ' ' + set.teacher : '') + '\n' +
+      '\u3010\u8003\u52e4\u8b66\u544a\u3011' + who + '\uff08\u5b66\u53f7 ' + row.code + '\uff09\uff1a' + LECTURES + '\u8bb2\u4e2d\u7f3a\u5e2d ' +
+      row.absent + '\u8bb2\uff0c\u5df2\u4e0d\u80fd\u53c2\u52a0\u671f\u672b\u8003\u8bd5\u3002\u7f3a\u8bfe\uff1a' + (zhList || '\u65e0\u8bb0\u5f55') +
+      '\u3002\u8bf7\u5728\u4e00\u5468\u5185\u4e0e\u6211\u8054\u7cfb\u3002' + (set.teacher ? ' ' + set.teacher : '');
+
     var letter = [];
     if (set.org) letter.push(set.org);
     letter.push('ATTENDANCE WARNING - FINAL EXAM ELIGIBILITY');
@@ -12744,15 +12765,44 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     letter.push('Our attendance records show that you have been absent from ' + row.absent + ' of the ' + LECTURES +
       ' lectures in this course. You have attended ' + row.attended + ', which is ' + row.marks + ' of ' + MAX_MARKS + ' attendance marks.');
     letter.push('');
+    letter.push('Lectures missed: ' + (enList || 'none recorded'));
+    letter.push('');
     letter.push('Under the course rule, a student who reaches three absences may not sit the final examination. You have reached that limit.');
     letter.push('');
     letter.push('Please contact me within one week so that we can discuss your attendance and your position in the course.');
     letter.push('');
     letter.push(set.teacher || '');
     if (set.course) letter.push(set.course);
+    letter.push('');
+    letter.push('--------------------------------  \u4e2d\u6587');
+    letter.push('');
+    if (set.org) letter.push(set.org);
+    letter.push('\u8003\u52e4\u8b66\u544a \u2014 \u671f\u672b\u8003\u8bd5\u8d44\u683c');
+    letter.push('');
+    letter.push('\u5b66\u751f\u59d3\u540d\uff1a' + who);
+    letter.push('\u5b66\u53f7\uff1a' + row.code);
+    letter.push('\u73ed\u7ea7\uff1a' + g.name);
+    if (set.course) letter.push('\u8bfe\u7a0b\uff1a' + set.course);
+    if (set.term) letter.push('\u5b66\u671f\uff1a' + set.term);
+    letter.push('\u65e5\u671f\uff1a' + when);
+    letter.push('');
+    letter.push(who + ' \u540c\u5b66\uff1a');
+    letter.push('');
+    letter.push('\u672c\u8bfe\u7a0b\u5171 ' + LECTURES + ' \u8bb2\uff0c\u8003\u52e4\u8bb0\u5f55\u663e\u793a\u4f60\u7f3a\u5e2d ' + row.absent +
+      ' \u8bb2\uff0c\u51fa\u52e4 ' + row.attended + ' \u8bb2\uff0c\u8003\u52e4\u6210\u7ee9 ' + row.marks + ' / ' + MAX_MARKS + '\u3002');
+    letter.push('');
+    letter.push('\u7f3a\u8bfe\u660e\u7ec6\uff1a' + (zhList || '\u65e0\u8bb0\u5f55'));
+    letter.push('');
+    letter.push('\u6839\u636e\u8bfe\u7a0b\u89c4\u5b9a\uff0c\u7f3a\u8bfe\u8fbe\u5230\u4e09\u6b21\u7684\u5b66\u751f\u4e0d\u80fd\u53c2\u52a0\u671f\u672b\u8003\u8bd5\u3002\u4f60\u5df2\u8fbe\u5230\u8be5\u4e0a\u9650\u3002');
+    letter.push('');
+    letter.push('\u8bf7\u5728\u4e00\u5468\u5185\u4e0e\u6211\u8054\u7cfb\uff0c\u8ba8\u8bba\u4f60\u7684\u51fa\u52e4\u60c5\u51b5\u548c\u540e\u7eed\u5b89\u6392\u3002');
+    letter.push('');
+    letter.push(set.teacher || '');
+    if (set.course) letter.push(set.course);
+
     return {
       name: who, code: row.code, group: g.name, absent: row.absent, attended: row.attended, marks: row.marks,
-      phone: normPhone(st.phone || ''), email: st.email || '', subject: subject, sms: sms, letter: letter
+      missed: missed, phone: normPhone(st.phone || ''), email: st.email || '', subject: subject, sms: sms, letter: letter
     };
   }
   function classNotice(state, groupId) {
@@ -13431,7 +13481,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     updateStudent: updateStudent, settingsOf: settingsOf, setSettings: setSettings, noticeFor: noticeFor,
     smsHref: smsHref, mailtoHref: mailtoHref, longDate: longDate, normPhone: normPhone, phoneOk: phoneOk, emailOk: emailOk,
     addNotice: addNotice, noticesOf: noticesOf, noticeForAbsence: noticeForAbsence, noticesAll: noticesAll, classNotice: classNotice,
-    syncNotices: syncNotices, markNoticeDelivered: markNoticeDelivered, noticeState: noticeState, NOTICE_AT: NOTICE_AT,
+    syncNotices: syncNotices, markNoticeDelivered: markNoticeDelivered, noticeState: noticeState, NOTICE_AT: NOTICE_AT, missedLectures: missedLectures,
     LECTURES: LECTURES, MARKS_PER_LECTURE: MARKS_PER_LECTURE, MAX_MARKS: MAX_MARKS
   };
 });
@@ -13914,9 +13964,9 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     return '<div class="letterPage">' +
       nt.letter.map(function (line) { return line ? '<p>' + esc(line) + '</p>' : '<p class="gap"></p>'; }).join('') +
       '<p class="gap"></p>' +
-      '<table class="ack"><tr><td>Received by (student name): ______________________________</td></tr>' +
-      '<tr><td>Signature: ______________________________</td></tr>' +
-      '<tr><td>Date: ______________________________</td></tr></table>' +
+      '<table class="ack"><tr><td>Received by (student name) / 学生签收（姓名）: ______________________</td></tr>' +
+      '<tr><td>Signature / 签名: ______________________</td></tr>' +
+      '<tr><td>Date / 日期: ______________________</td></tr></table>' +
       '<p class="gap"></p><p class="tiny">Notice ' + hist.length + ' for this student &middot; raised at ' + nt.absent + ' absences &middot; ' + L.longDate(Date.now()) + '</p>' +
       '</div>';
   }
@@ -13924,24 +13974,27 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     var a = L.attendance(state, g.id), row = null;
     a.rows.forEach(function (r) { if (r.code === code) row = r; });
     if (!row) return '';
-    var set = L.settingsOf(state), st = L.findStudent(state, g.id, code) || {};
+    var set = L.settingsOf(state);
     var byLec = {};
     a.sessions.forEach(function (s) { var n = s.lec || L.lecOf(s); if (n && !byLec[n]) byLec[n] = s; });
     var rows = '';
     for (var i = 1; i <= L.LECTURES; i++) {
       var ses = byLec[i], cell = row.cells[i - 1];
-      var mark = cell ? 'Present' : (ses ? 'Absent' : 'not recorded');
-      rows += '<tr><td>Lecture ' + i + '</td><td>' + (ses ? ses.date : '-') + '</td><td class="' + (cell ? 'yes' : 'no') + '">' + mark + '</td></tr>';
+      var mark = cell ? 'Present / \u51fa\u52e4' : (ses ? 'Absent / \u7f3a\u5e2d' : 'not recorded / \u672a\u8bb0\u5f55');
+      rows += '<tr><td>Lecture ' + i + ' / \u7b2c' + i + '\u8bb2</td><td>' + (ses ? ses.date : '-') + '</td><td class="' + (cell ? 'yes' : 'no') + '">' + mark + '</td></tr>';
     }
-    return '<div class="letterPage"><p class="h1">' + esc(set.org || 'Attendance statement') + '</p>' +
-      '<p><b>Attendance statement</b></p><p class="gap"></p>' +
-      '<p>Student: ' + esc(row.name) + ' &middot; ID: ' + esc(row.code) + ' &middot; Group: ' + esc(g.name) + '</p>' +
-      (set.course ? '<p>Course: ' + esc(set.course) + (set.term ? ' &middot; ' + esc(set.term) : '') + '</p>' : '') +
-      '<p>Printed ' + L.longDate(Date.now()) + (set.teacher ? ' by ' + esc(set.teacher) : '') + '</p><p class="gap"></p>' +
-      '<table class="stmt"><thead><tr><th>Lecture</th><th>Date</th><th>Attendance</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    return '<div class="letterPage"><p class="h1">' + esc(set.org || 'Attendance statement / \u8003\u52e4\u8bc1\u660e') + '</p>' +
+      '<p><b>Attendance statement / \u8003\u52e4\u8bc1\u660e</b></p><p class="gap"></p>' +
+      '<p>Student / \u5b66\u751f: ' + esc(row.name) + ' &middot; ID / \u5b66\u53f7: ' + esc(row.code) + ' &middot; Group / \u73ed\u7ea7: ' + esc(g.name) + '</p>' +
+      (set.course ? '<p>Course / \u8bfe\u7a0b: ' + esc(set.course) + (set.term ? ' &middot; Term / \u5b66\u671f: ' + esc(set.term) : '') + '</p>' : '') +
+      '<p>Printed / \u6253\u5370\u65e5\u671f: ' + L.longDate(Date.now()) + (set.teacher ? ' &middot; ' + esc(set.teacher) : '') + '</p><p class="gap"></p>' +
+      '<table class="stmt"><thead><tr><th>Lecture / \u7b2c\u51e0\u8bb2</th><th>Date / \u65e5\u671f</th><th>Attendance / \u51fa\u52e4</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<p class="gap"></p><p><b>Attended ' + row.attended + ' of ' + L.LECTURES + ' &middot; absent ' + row.absent +
       ' &middot; attendance marks ' + row.marks + ' of ' + L.MAX_MARKS + (row.absent >= 3 ? ' &middot; not eligible to sit the final exam' : '') + '</b></p>' +
-      '<p class="gap"></p><table class="ack"><tr><td>Student signature: ______________________________</td></tr><tr><td>Date: ______________________________</td></tr></table>' +
+      '<p><b>\u51fa\u52e4 ' + row.attended + ' / ' + L.LECTURES + ' \u8bb2 &middot; \u7f3a\u5e2d ' + row.absent +
+      ' \u8bb2 &middot; \u8003\u52e4\u6210\u7ee9 ' + row.marks + ' / ' + L.MAX_MARKS + (row.absent >= 3 ? ' &middot; \u4e0d\u80fd\u53c2\u52a0\u671f\u672b\u8003\u8bd5' : '') + '</b></p>' +
+      '<p class="gap"></p><table class="ack"><tr><td>Student signature / \u5b66\u751f\u7b7e\u540d: ______________________</td></tr>' +
+      '<tr><td>Date / \u65e5\u671f: ______________________</td></tr></table>' +
       '</div>';
   }
   function printStatement(g, code) {
