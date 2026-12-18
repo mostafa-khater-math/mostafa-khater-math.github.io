@@ -12739,13 +12739,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var when = longDate(atMs || Date.now());
     var who = row.name;
     var missed = missedLectures(state, groupId, code);
+    /* Refuse to build a notice whose numbers contradict each other. */
+    if (row.attended + row.absent !== row.recorded) return null;
+    if (row.absent !== missed.length) return null;
+    if (row.absent < 1) return null;
     var enList = missed.map(function (m) { return 'Lecture ' + m.lec + ' (' + m.date + ')'; }).join(', ');
     var zhList = missed.map(function (m) { return '\u7b2c' + m.lec + '\u8bb2\uff08' + m.date + '\uff09'; }).join('\u3001');
     var subject = 'Attendance warning / \u8003\u52e4\u8b66\u544a: ' + (set.course || g.name) + ' - ' + who;
     var sms = 'Attendance warning - ' + (set.course ? set.course + ' ' : '') + '(' + g.name + '). ' + who + ' (' + row.code + '): ' +
-      row.absent + ' absences in ' + LECTURES + ' lectures, so you may not sit the final exam. Missed: ' + (enList || 'none recorded') +
+      row.absent + ' absences in the ' + row.recorded + ' lectures held so far, so you may not sit the final exam. Missed: ' + (enList || 'none recorded') +
       '. Please contact me this week.' + (set.teacher ? ' ' + set.teacher : '') + '\n' +
-      '\u3010\u8003\u52e4\u8b66\u544a\u3011' + who + '\uff08\u5b66\u53f7 ' + row.code + '\uff09\uff1a' + LECTURES + '\u8bb2\u4e2d\u7f3a\u5e2d ' +
+      '\u3010\u8003\u52e4\u8b66\u544a\u3011' + who + '\uff08\u5b66\u53f7 ' + row.code + '\uff09\uff1a\u5df2\u4e0a\u8bfe ' + row.recorded + ' \u8bb2\u4e2d\u7f3a\u5e2d ' +
       row.absent + '\u8bb2\uff0c\u5df2\u4e0d\u80fd\u53c2\u52a0\u671f\u672b\u8003\u8bd5\u3002\u7f3a\u8bfe\uff1a' + (zhList || '\u65e0\u8bb0\u5f55') +
       '\u3002\u8bf7\u5728\u4e00\u5468\u5185\u4e0e\u6211\u8054\u7cfb\u3002' + (set.teacher ? ' ' + set.teacher : '');
 
@@ -12762,8 +12766,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     letter.push('');
     letter.push('Dear ' + who + ',');
     letter.push('');
-    letter.push('Our attendance records show that you have been absent from ' + row.absent + ' of the ' + LECTURES +
-      ' lectures in this course. You have attended ' + row.attended + ', which is ' + row.marks + ' of ' + MAX_MARKS + ' attendance marks.');
+    letter.push('Our attendance records show that you have been absent from ' + row.absent + ' of the ' + row.recorded +
+      ' lectures held so far in this course. You have attended ' + row.attended + ', which is ' + row.marks + ' of ' +
+      row.marksAvailable + ' attendance marks available so far (the term total is ' + MAX_MARKS + ').');
     letter.push('');
     letter.push('Lectures missed: ' + (enList || 'none recorded'));
     letter.push('');
@@ -12788,8 +12793,9 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     letter.push('');
     letter.push(who + ' \u540c\u5b66\uff1a');
     letter.push('');
-    letter.push('\u672c\u8bfe\u7a0b\u5171 ' + LECTURES + ' \u8bb2\uff0c\u8003\u52e4\u8bb0\u5f55\u663e\u793a\u4f60\u7f3a\u5e2d ' + row.absent +
-      ' \u8bb2\uff0c\u51fa\u52e4 ' + row.attended + ' \u8bb2\uff0c\u8003\u52e4\u6210\u7ee9 ' + row.marks + ' / ' + MAX_MARKS + '\u3002');
+    letter.push('\u672c\u8bfe\u7a0b\u76ee\u524d\u5df2\u4e0a\u8bfe ' + row.recorded + ' \u8bb2\uff0c\u8003\u52e4\u8bb0\u5f55\u663e\u793a\u4f60\u7f3a\u5e2d ' + row.absent +
+      ' \u8bb2\uff0c\u51fa\u52e4 ' + row.attended + ' \u8bb2\uff0c\u76ee\u524d\u8003\u52e4\u6210\u7ee9 ' + row.marks + ' / ' + row.marksAvailable +
+      '\uff08\u5b66\u671f\u6ee1\u5206 ' + MAX_MARKS + '\uff09\u3002');
     letter.push('');
     letter.push('\u7f3a\u8bfe\u660e\u7ec6\uff1a' + (zhList || '\u65e0\u8bb0\u5f55'));
     letter.push('');
@@ -12801,7 +12807,8 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     if (set.course) letter.push(set.course);
 
     return {
-      name: who, code: row.code, group: g.name, absent: row.absent, attended: row.attended, marks: row.marks,
+      name: who, code: row.code, group: g.name, absent: row.absent, attended: row.attended, recorded: row.recorded,
+      marks: row.marks, marksAvailable: row.marksAvailable,
       missed: missed, phone: normPhone(st.phone || ''), email: st.email || '', subject: subject, sms: sms, letter: letter
     };
   }
@@ -12833,7 +12840,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var nt = noticeFor(state, groupId, code, atMs || Date.now());
     var entry = {
       id: uid('ntc'), groupId: groupId, code: code, at: atMs || Date.now(),
-      absent: row.absent, attended: row.attended, marks: row.marks,
+      absent: row.absent, attended: row.attended, recorded: row.recorded, marks: row.marks, marksAvailable: row.marksAvailable,
       method: method || 'recorded', text: nt ? nt.sms : '', subject: nt ? nt.subject : ''
     };
     state.notices.push(entry);
@@ -13057,29 +13064,41 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         var ses = byLec[n];
         cells.push(ses ? (byKey[ses.id + '|' + st.code] || null) : null);
       }
-      var counted = cells.slice(0, LECTURES);
-      var attended = counted.filter(Boolean).length;
-      var absent = Math.max(0, LECTURES - attended);
+      var attended = 0, absent = 0, recorded = 0;
+      for (var q = 1; q <= top && q <= LECTURES; q++) {
+        if (!byLec[q]) continue;
+        recorded++;
+        if (cells[q - 1]) attended++; else absent++;
+      }
       var marks = Math.min(MAX_MARKS, attended * MARKS_PER_LECTURE);
+      var marksAvailable = Math.min(MAX_MARKS, recorded * MARKS_PER_LECTURE);
       return {
         n: i + 1, code: st.code, name: st.name, cells: cells,
-        attended: attended, absent: absent, marks: marks,
+        attended: attended, absent: absent, recorded: recorded,
+        marks: marks, marksAvailable: marksAvailable, marksTerm: MAX_MARKS,
         status: absent >= 3 ? 'Not allowed' : 'OK'
       };
     });
-    return { group: g, sessions: sessions, rows: rows, lectures: LECTURES, maxLecture: top };
+    var recCount = 0;
+    for (var rq = 1; rq <= top && rq <= LECTURES; rq++) if (byLec[rq]) recCount++;
+    return { group: g, sessions: sessions, rows: rows, lectures: LECTURES, maxLecture: top, recorded: recCount };
   }
   function flagged(a) { return a.rows.filter(function (r) { return r.status === 'Not allowed'; }); }
   function classStats(a) {
-    var n = a.rows.length, sum = 0, att = 0;
-    a.rows.forEach(function (r) { sum += r.marks; att += r.attended; });
+    var n = a.rows.length, sum = 0, avail = 0, pct = 0, withRec = 0;
+    a.rows.forEach(function (r) {
+      sum += r.marks; avail += r.marksAvailable;
+      if (r.recorded > 0) { pct += r.attended / r.recorded; withRec++; }
+    });
     var lectures = (a.sessions || []).length;
     return {
       students: n,
       flagged: flagged(a).length,
       average: n ? Math.round((sum / n) * 10) / 10 : 0,
+      averageAvailable: n ? Math.round((avail / n) * 10) / 10 : 0,
       lectures: lectures,
-      averageAttendance: n ? Math.round((att / (n * LECTURES)) * 1000) / 10 : 0
+      recorded: a.recorded || 0,
+      averageAttendance: withRec ? Math.round((pct / withRec) * 1000) / 10 : 0
     };
   }
 
@@ -13089,13 +13108,13 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var a = attendance(state, groupId), out = [];
     var head = ['#', 'Name', 'ID', 'Phone', 'Email'];
     for (var n = 1; n <= a.lectures; n++) head.push('Lecture ' + n);
-    head.push('Attended', 'Absent', 'Marks /40', 'Status');
+    head.push('Lectures held', 'Attended', 'Absent', 'Marks earned', 'Marks available', 'Marks /40 (term)', 'Status');
     out.push(head);
     a.rows.forEach(function (r) {
       var st = findStudent(state, groupId, r.code) || {};
       var line = [r.n, r.name, r.code, st.phone || '', st.email || ''];
       r.cells.slice(0, a.lectures).forEach(function (c) { line.push(c ? '1' : ''); });
-      line.push(r.attended, r.absent, r.marks, r.status);
+      line.push(r.recorded, r.attended, r.absent, r.marks, r.marksAvailable, r.marksTerm, r.status);
       out.push(line);
     });
     return toCsv(out);
@@ -13276,13 +13295,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
       var a = attendance(state, g.id);
       return { g: g, a: a, st: classStats(a) };
     });
-    var tot = { students: 0, barred: 0, lectures: 0, att: 0, marks: 0 };
+    var tot = { students: 0, barred: 0, lectures: 0, att: 0, marks: 0, avail: 0, pct: 0, rec: 0 };
     groups.forEach(function (x) {
       tot.students += x.st.students; tot.barred += x.st.flagged; tot.lectures += x.st.lectures;
-      x.a.rows.forEach(function (r) { tot.att += r.attended; tot.marks += r.marks; });
+      x.a.rows.forEach(function (r) {
+        tot.att += r.attended; tot.marks += r.marks; tot.avail += r.marksAvailable;
+        if (r.recorded > 0) { tot.pct += r.attended / r.recorded; tot.rec++; }
+      });
     });
-    var avgAtt = tot.students ? Math.round((tot.att / (tot.students * LECTURES)) * 1000) / 10 : 0;
+    var avgAtt = tot.rec ? Math.round((tot.pct / tot.rec) * 1000) / 10 : 0;
     var avgMarks = tot.students ? Math.round((tot.marks / tot.students) * 10) / 10 : 0;
+    var avgAvail = tot.students ? Math.round((tot.avail / tot.students) * 10) / 10 : 0;
 
     var srows = [];
     srows.push({ h: 30, cells: [C((set.org ? set.org + ' - ' : '') + 'attendance report', ST.title)] });
@@ -13293,12 +13316,14 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     srows.push({ cells: [C('Students', ST.label), C(tot.students, ST.value)] });
     srows.push({ cells: [C('Lectures recorded', ST.label), C(tot.lectures, ST.value)] });
     srows.push({ cells: [C('Average attendance', ST.label), C(avgAtt + '%', ST.value)] });
-    srows.push({ cells: [C('Average attendance marks /' + MAX_MARKS, ST.label), C(avgMarks, ST.value)] });
+    srows.push({ cells: [C('Average attendance marks earned so far', ST.label), C(avgMarks, ST.value)] });
+    srows.push({ cells: [C('Average marks available so far', ST.label), C(avgAvail, ST.value)] });
+    srows.push({ cells: [C('Term total for attendance marks', ST.label), C(MAX_MARKS, ST.value)] });
     srows.push({ cells: [C('Barred from the final exam', ST.label), C(tot.barred, ST.bad)] });
 srows.push({ cells: [C('(three or more absences)', ST.note)] });
     srows.push({ h: 10, cells: [C('')] });
     var headIdx = srows.length + 1;
-    srows.push({ h: 24, cells: ['Group', '#', 'Name', 'ID', 'Phone', 'Email', 'Attended', 'Absent', 'Marks /' + MAX_MARKS, 'Status'].map(function (h) { return C(h, ST.head); }) });
+    srows.push({ h: 34, cells: ['Group', '#', 'Name', 'ID', 'Phone', 'Email', 'Lectures held', 'Attended', 'Absent', 'Marks earned', 'Marks available', 'Marks /' + MAX_MARKS + ' (term)', 'Status'].map(function (h) { return C(h, ST.head); }) });
     groups.forEach(function (x) {
       x.a.rows.forEach(function (r, i) {
         var st = findStudent(state, x.g.id, r.code) || {};
@@ -13307,32 +13332,33 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
         srows.push({ cells: [
           C(x.g.name, base), C(r.n, basec), C(r.name, base), C(r.code, base),
           C(st.phone || '', base), C(st.email || '', base),
-          C(r.attended, basec), C(r.absent, basec), C(r.marks, basec),
+          C(r.recorded, basec), C(r.attended, basec), C(r.absent, basec),
+          C(r.marks, basec), C(r.marksAvailable, basec), C(r.marksTerm, basec),
           C(r.status, r.status === 'Not allowed' ? ST.bad : base)
         ] });
       });
     });
     if (!groups.length) srows.push({ cells: [C('No groups yet', ST.note)] });
     sheets.push({
-      name: 'Summary', rows: srows, cols: [26, 8, 20, 14, 16, 26, 10, 9, 11, 13],
-      freezeRow: headIdx, fit: true, autoFilter: 'A' + headIdx + ':J' + srows.length,
-      merges: ['A1:J1', 'A2:J2', 'A3:J3']
+      name: 'Summary', rows: srows, cols: [26, 8, 20, 14, 16, 24, 9, 9, 8, 9, 10, 10, 13],
+      freezeRow: headIdx, fit: true, autoFilter: 'A' + headIdx + ':M' + srows.length,
+      merges: ['A1:M1', 'A2:M2', 'A3:M3']
     });
 
     /* ---- per group ---- */
     function groupSheet(g, a, mode) {
       var cols = [5, 20, 14];
       for (var i = 0; i < a.lectures; i++) cols.push(mode === 'times' ? 11 : 7);
-      cols.push(10, 9, 11, 14);
+      cols.push(8, 10, 9, 10, 10, 14);
       var lastCol = colName(cols.length - 1);
       var rows = [];
       rows.push({ h: 30, cells: [C(g.name + (mode === 'times' ? ' - scan times' : ' - attendance record'), ST.title)] });
       rows.push({ h: 18, cells: [C((set.course || 'Course') + (set.term ? ' \u00b7 ' + set.term : '') + ' \u00b7 ' + g.students.length + ' students', ST.sub)] });
-      rows.push({ h: 18, cells: [C('Lectures recorded: ' + a.sessions.length + ' of ' + LECTURES + ' \u00b7 Generated ' + stamp + (set.teacher ? ' \u00b7 ' + set.teacher : ''), ST.sub)] });
+      rows.push({ h: 18, cells: [C('Lectures held: ' + a.recorded + ' of ' + LECTURES + ' \u00b7 Generated ' + stamp + (set.teacher ? ' \u00b7 ' + set.teacher : ''), ST.sub)] });
       rows.push({ h: 8, cells: [C('')] });
       var hd = ['#', 'Name', 'ID'];
       for (var n = 1; n <= a.lectures; n++) hd.push(mode === 'times' ? ('L' + n) : ('Lecture ' + n));
-      hd = hd.concat(['Attended', 'Absent', 'Marks /' + MAX_MARKS, 'Status']);
+      hd = hd.concat(['Held', 'Attended', 'Absent', 'Marks earned', 'Marks avail.', 'Status']);
       rows.push({ h: 34, cells: hd.map(function (x) { return C(x, ST.head); }) });
       a.rows.forEach(function (r, i) {
         var band = i % 2 === 1;
@@ -13342,7 +13368,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
           if (mode === 'times') cells.push(C(c ? hm(c.at) : '', basec));
           else cells.push(C(c ? '\u2713' : '', c ? ST.tick : basec));
         });
-        cells.push(C(r.attended, basec), C(r.absent, basec), C(r.marks, basec));
+        cells.push(C(r.recorded, basec), C(r.attended, basec), C(r.absent, basec), C(r.marks, basec), C(r.marksAvailable, basec));
         cells.push(C(r.status, r.status === 'Not allowed' ? ST.bad : base));
         rows.push({ cells: cells });
       });
@@ -13797,7 +13823,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     var sel = '<div class="card"><h2>' + esc(g.name) + '</h2><div class="row">' +
       '<label class="f" style="flex:1;min-width:160px">Group<select data-change="group">' +
       state.groups.map(function (x) { return '<option value="' + x.id + '"' + (x.id === g.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') +
-      '</select></label><span class="muted">' + stats.students + ' students · ' + a.lectures + ' lectures · 2.5 marks each · attendance 40 of 100</span></div>' +
+      '</select></label><span class="muted">' + stats.students + ' students · ' + a.recorded + ' of ' + a.lectures + ' lectures held · 2.5 marks each · term total 40 of 100</span></div>' +
       '<div class="row" style="margin-top:8px"><span class="badge ok">Average ' + stats.average + ' / 40</span>' +
       '<span class="badge ' + (flagged.length ? 'bad' : 'ok') + '">' + flagged.length + ' at 3 absences</span>' +
       '<span class="muted">Tap a lecture number to open it and correct it.</span></div></div>';
@@ -13816,7 +13842,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
           hist.forEach(function (n) { if (n.absent === r.absent) cur = n; });
           return '<div class="noticeRow">' +
             '<div class="noticeWho"><b>' + esc(r.name) + '</b> <span class="mono small">' + esc(r.code) + '</span>' +
-            '<div class="small">' + r.absent + ' absences &middot; ' + r.marks + ' / 40' + (st.phone ? ' &middot; ' + esc(st.phone) : ' &middot; no phone saved') + '</div>' +
+            '<div class="small">' + r.absent + ' absences in ' + r.recorded + ' lectures held &middot; marks ' + r.marks + ' / ' + r.marksAvailable + ' so far' + (st.phone ? ' &middot; ' + esc(st.phone) : ' &middot; no phone saved') + '</div>' +
             (cur && cur.delivered ? '<div class="small tag">notice sent ' + L.longDate(cur.deliveredAt) + ' ' + L.hm(cur.deliveredAt) + ' at ' + cur.absent + ' absences (' + esc(cur.method) + ')</div>'
                   : (cur ? '<div class="small tag warn">notice raised ' + L.longDate(cur.at) + ' at ' + cur.absent + ' absences, not sent yet</div>'
                          : '<div class="small tag warn">no notice raised yet</div>')) +
@@ -13847,7 +13873,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
         '<td class="nm" title="' + esc(r.name) + '">' + esc(r.name) + '</td>' +
         '<td class="id mono" title="' + esc(r.code) + '">' + esc(r.code) + '</td>' + cells +
         '<td class="num">' + r.attended + '</td><td class="num">' + r.absent + '</td>' +
-        '<td class="num marks">' + r.marks + '</td>' +
+        '<td class="num marks" title="marks earned so far / marks available so far">' + r.marks + '<span class="muted small"> / ' + r.marksAvailable + '</span></td>' +
         '<td class="stat"><span class="badge ' + (r.status === 'Not allowed' ? 'bad' : 'ok') + '">' + r.status + '</span></td></tr>';
     }).join('');
 
@@ -13859,17 +13885,17 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     var grid = '<div class="card"><h2>Attendance by lecture</h2>' +
       '<div class="muted" style="margin-bottom:6px">Swipe the grid sideways for the lectures. Number, name and ID stay in place.</div>' +
       '<div class="gridwrap"><table class="att"><thead><tr><th class="n">#</th><th class="nm">Name</th><th class="id">ID</th>' +
-      heads + '<th class="num">Att</th><th class="num">Abs</th><th class="num">Marks /40</th><th>Status</th></tr></thead>' +
+      heads + '<th class="num">Att</th><th class="num">Abs</th><th class="num">Marks so far</th><th>Status</th></tr></thead>' +
       '<tbody>' + (body || '<tr><td colspan="' + (a.lectures + 7) + '" class="muted">No students yet.</td></tr>') + '</tbody></table></div></div>';
 
     var term = '<div class="card"><h2>End of term list</h2>' +
-      '<div class="muted" style="margin-bottom:8px">Attendance marks: 2.5 for each of the ' + a.lectures + ' lectures, out of 40. Class average ' + stats.average + '.</div>' +
+      '<div class="muted" style="margin-bottom:8px">Attendance marks: 2.5 for each of the ' + a.lectures + ' lectures, term total 40. ' + a.recorded + ' lectures held so far. Class average so far ' + stats.average + ' of ' + stats.averageAvailable + '.</div>' +
       '<div class="gridwrap" style="max-height:none"><table class="att"><thead><tr><th class="n">#</th><th class="nm">Name</th><th class="id">ID</th>' +
-      '<th class="num">Attended</th><th class="num">Absent</th><th class="num">Marks /40</th><th>Status</th></tr></thead><tbody>' +
+      '<th class="num">Attended</th><th class="num">Absent</th><th class="num">Marks so far</th><th>Status</th></tr></thead><tbody>' +
       a.rows.map(function (r) {
         return '<tr class="' + (r.status === 'Not allowed' ? 'notallowed' : '') + '">' +
           '<td class="n">' + r.n + '</td><td class="nm">' + esc(r.name) + '</td><td class="id mono">' + esc(r.code) + '</td>' +
-          '<td class="num">' + r.attended + '</td><td class="num">' + r.absent + '</td><td class="num marks">' + r.marks + '</td>' +
+          '<td class="num">' + r.attended + '</td><td class="num">' + r.absent + '</td><td class="num marks">' + r.marks + '<span class="muted small"> / ' + r.marksAvailable + '</span></td>' +
           '<td class="stat"><span class="badge ' + (r.status === 'Not allowed' ? 'bad' : 'ok') + '">' + r.status + '</span></td></tr>';
       }).join('') + '</tbody></table></div></div>';
 
@@ -13989,10 +14015,12 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       (set.course ? '<p>Course / \u8bfe\u7a0b: ' + esc(set.course) + (set.term ? ' &middot; Term / \u5b66\u671f: ' + esc(set.term) : '') + '</p>' : '') +
       '<p>Printed / \u6253\u5370\u65e5\u671f: ' + L.longDate(Date.now()) + (set.teacher ? ' &middot; ' + esc(set.teacher) : '') + '</p><p class="gap"></p>' +
       '<table class="stmt"><thead><tr><th>Lecture / \u7b2c\u51e0\u8bb2</th><th>Date / \u65e5\u671f</th><th>Attendance / \u51fa\u52e4</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<p class="gap"></p><p><b>Attended ' + row.attended + ' of ' + L.LECTURES + ' &middot; absent ' + row.absent +
-      ' &middot; attendance marks ' + row.marks + ' of ' + L.MAX_MARKS + (row.absent >= 3 ? ' &middot; not eligible to sit the final exam' : '') + '</b></p>' +
-      '<p><b>\u51fa\u52e4 ' + row.attended + ' / ' + L.LECTURES + ' \u8bb2 &middot; \u7f3a\u5e2d ' + row.absent +
-      ' \u8bb2 &middot; \u8003\u52e4\u6210\u7ee9 ' + row.marks + ' / ' + L.MAX_MARKS + (row.absent >= 3 ? ' &middot; \u4e0d\u80fd\u53c2\u52a0\u671f\u672b\u8003\u8bd5' : '') + '</b></p>' +
+      '<p class="gap"></p><p><b>Lectures held ' + row.recorded + ' of ' + L.LECTURES + ' &middot; attended ' + row.attended +
+      ' &middot; absent ' + row.absent + ' &middot; attendance marks ' + row.marks + ' of ' + row.marksAvailable +
+      ' so far (term total ' + L.MAX_MARKS + ')' + (row.absent >= 3 ? ' &middot; not eligible to sit the final exam' : '') + '</b></p>' +
+      '<p><b>\u5df2\u4e0a\u8bfe ' + row.recorded + ' / ' + L.LECTURES + ' \u8bb2 &middot; \u51fa\u52e4 ' + row.attended +
+      ' \u8bb2 &middot; \u7f3a\u5e2d ' + row.absent + ' \u8bb2 &middot; \u76ee\u524d\u8003\u52e4\u6210\u7ee9 ' + row.marks + ' / ' + row.marksAvailable +
+      '\uff08\u5b66\u671f\u6ee140\uff09' + (row.absent >= 3 ? ' &middot; \u4e0d\u80fd\u53c2\u52a0\u671f\u672b\u8003\u8bd5' : '') + '</b></p>' +
       '<p class="gap"></p><table class="ack"><tr><td>Student signature / \u5b66\u751f\u7b7e\u540d: ______________________</td></tr>' +
       '<tr><td>Date / \u65e5\u671f: ______________________</td></tr></table>' +
       '</div>';
@@ -14004,6 +14032,8 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     setTimeout(function () { window.print(); }, 150);
   }
   function printNotice(g, code) {
+    var nt = L.noticeFor(state, g.id, code);
+    if (!nt) { toast('Notice not printed: the attendance numbers for this student do not add up. Check the lecture records first.', 6000); return; }
     var html = noticePage(g, code);
     if (!html) { toast('Nothing to print.', 2500); return; }
     $('printArea').innerHTML = html;
@@ -14011,7 +14041,10 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   }
   function printNotices(g, list) {
     if (!list || !list.length) { toast('Nothing to print.', 2500); return; }
-    $('printArea').innerHTML = list.map(function (r) { return noticePage(g, r.code); }).join('');
+    var ok = list.filter(function (r) { return !!L.noticeFor(state, g.id, r.code); });
+    if (ok.length !== list.length) toast((list.length - ok.length) + ' notice(s) skipped: their attendance numbers do not add up.', 6000);
+    if (!ok.length) return;
+    $('printArea').innerHTML = ok.map(function (r) { return noticePage(g, r.code); }).join('');
     setTimeout(function () { window.print(); }, 150);
   }
 
