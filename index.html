@@ -74,7 +74,7 @@ tr.notallowed td.stat{color:var(--bad);font-weight:700}
   .qrpage{page-break-after:always}
   .qrpage:last-child{page-break-after:auto}
   .qrcard{border:1px dashed #999}
-  .qrcard svg{max-width:46mm}
+  .qrcard svg{max-width:42mm}
 }
 body.showprint #printArea{display:block}
 body.showprint header,body.showprint nav,body.showprint main{display:none}
@@ -166,6 +166,15 @@ table.docTable th .zh{font-weight:400;color:#333;font-size:8.5pt}
 .zh2{font-size:8.8pt;color:#222}
 .docFoot{margin-top:8px;border-top:1px solid #999;padding-top:4px;font-size:8pt;color:#444}
 @media print{.doc{font-size:9pt}.docTable{font-size:8.6pt}.docBody{font-size:8.8pt}}
+
+@media print{
+  .qrpage{page-break-after:always;break-after:page}
+  .qrgrid{grid-template-columns:repeat(3,1fr);gap:6mm}
+  .qrcard{padding:4mm;break-inside:avoid;page-break-inside:avoid}
+  .qrcard svg{max-width:52mm;max-height:52mm}
+  .qrcard .nm{font-size:12pt;margin-top:3mm}
+  .qrcard .cd{font-size:9pt}
+}
 
 </style>
 </head>
@@ -13962,7 +13971,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   /* ---------- print ---------- */
   function printCards(g, noPrint) {
     if (!g || !g.students.length) { toast('No students to print.', 2500); return; }
-    var perPage = 12, pages = [], cur = null;
+    var perPage = 9, pages = [], cur = null;
     g.students.forEach(function (s, i) {
       if (i % perPage === 0) { cur = { cards: [] }; pages.push(cur); }
       cur.cards.push(s);
