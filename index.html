@@ -71,6 +71,17 @@ th{font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:#667085;b
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
 .small{font-size:12px}
 .hint{background:#f0f6ff;border:1px solid #d3e2ff;border-radius:12px;padding:12px 14px;font-size:13px;color:#1e3a8a}
+/* a student's page: the four course marks */
+.tapName{cursor:pointer}
+table.att td.nm.tapName:hover .nmName,table.att td.id.tapName:hover{color:var(--accent-dark);text-decoration:underline}
+table.marks{width:100%;border-collapse:collapse;font-size:14px}
+table.marks th,table.marks td{padding:11px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+table.marks th.v,table.marks td.v{text-align:right;white-space:nowrap}
+table.marks tr.total td{border-top:2px solid #d3d9e3;border-bottom:0;font-weight:700;font-size:15.5px;padding-top:13px}
+table.marks input[type=number]{max-width:110px;text-align:right;padding:9px 10px;min-height:44px;display:inline-block;width:auto;font-size:15px}
+.markVal{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.who{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
 .warnbox{background:#fff8e6;border:1px solid #f2d08a;border-radius:12px;padding:12px 14px;font-size:13px;color:#7a4b00}
 .heldBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px}
 .heldBar.ok{background:#e9f7ef;border:1px solid #b7e3c8;color:#0b5c33}
@@ -13265,6 +13276,78 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     }
     return out;
   }
+  /* ---------- the course marks: attendance is computed, three items are typed ---------- */
+  /* His plan for the course total: attendance 40, assignment 20, presentation 15, paper 25.
+     Attendance is never typed: it is the marks the grid already computes from the lectures
+     that were held. The attendance maximum follows the course rules, so a course that sets a
+     different attendance total still adds up. */
+  var TYPED_KEYS = ['assignment', 'presentation', 'paper'];
+  function planOf(state) {
+    var rules = rulesOf(state);
+    return [
+      { key: 'attendance', en: 'Attendance', zh: '\u51fa\u5e2d', max: rules.marksTotal, computed: true },
+      { key: 'assignment', en: 'Assignment', zh: '\u4f5c\u4e1a', max: 20, computed: false },
+      { key: 'presentation', en: 'Presentation', zh: '\u5c55\u793a', max: 15, computed: false },
+      { key: 'paper', en: 'Paper', zh: '\u8bba\u6587', max: 25, computed: false }
+    ];
+  }
+  function planMax(state) {
+    var t = 0;
+    planOf(state).forEach(function (p) { t += p.max; });
+    return Math.round(t * 100) / 100;
+  }
+  function clampMark(v, max) {
+    var n = parseFloat(v);
+    if (!isFinite(n) || n < 0) n = 0;
+    if (n > max) n = max;
+    return Math.round(n * 100) / 100;
+  }
+  /* the three typed marks, always inside their own maximum */
+  function typedOf(state, groupId, code) {
+    var st = findStudent(state, groupId, code) || {};
+    var m = (st && st.marks) || {};
+    var plan = planOf(state), out = {};
+    TYPED_KEYS.forEach(function (k) {
+      var max = 0;
+      plan.forEach(function (p) { if (p.key === k) max = p.max; });
+      out[k] = clampMark(m[k], max);
+    });
+    return out;
+  }
+  function setTypedMark(state, groupId, code, key, value) {
+    if (TYPED_KEYS.indexOf(String(key)) < 0) return null;   /* attendance is computed, never typed */
+    var st = findStudent(state, groupId, code);
+    if (!st) return null;
+    var max = null;
+    planOf(state).forEach(function (p) { if (p.key === key) max = p.max; });
+    if (max == null) return null;
+    if (!st.marks || typeof st.marks !== 'object') st.marks = {};
+    st.marks[key] = clampMark(value, max);
+    st.marksAt = Date.now();
+    return st.marks[key];
+  }
+  /* one student's four items, the total, and the attendance row they come from */
+  function marksFor(state, groupId, code) {
+    var a = attendance(state, groupId), row = null;
+    a.rows.forEach(function (r) { if (String(r.code).toLowerCase() === String(code).toLowerCase()) row = r; });
+    var typed = typedOf(state, groupId, code);
+    var items = planOf(state).map(function (p) {
+      var value = p.computed ? (row ? row.marks : 0) : typed[p.key];
+      return { key: p.key, en: p.en, zh: p.zh, max: p.max, computed: !!p.computed, value: value };
+    });
+    var total = 0, max = 0;
+    items.forEach(function (it) { total += it.value; max += it.max; });
+    return {
+      items: items, total: Math.round(total * 100) / 100, max: Math.round(max * 100) / 100, row: row,
+      attendance: row ? {
+        marks: row.marks, available: row.marksAvailable, attended: row.attended, absent: row.absent,
+        excused: row.excused, recorded: row.recorded, status: row.status
+      } : null
+    };
+  }
+  function round1v(n) { return Math.round((parseFloat(n) || 0) * 10) / 10; }
+  function fmt1(n) { return round1v(n).toFixed(1); }
+
   /* ---------- notices ---------- */
   function noticeFor(state, groupId, code, atMs) {
     var g = getGroup(state, groupId); if (!g) return null;
@@ -13472,13 +13555,17 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
     var heldLec = {};
     a.sessions.forEach(function (x) { var k = x.lec || lecOf(x); if (k) heldLec[k] = x.held === true; });
     for (var n = 1; n <= a.lectures; n++) head.push('Lecture ' + n + (byLecC[n] && !heldLec[n] ? ' (not counted)' : ''));
-    head.push('Lectures held', 'Attended', 'Absent', 'Excused', 'Marks earned', 'Marks available', 'Marks /' + rules.marksTotal + ' (term)', 'Status');
+    head.push('Lectures held', 'Attended', 'Absent', 'Excused', 'Marks earned', 'Marks available', 'Marks /' + rules.marksTotal + ' (term)',
+      'Assignment /20', 'Presentation /15', 'Paper /25', 'Total /' + planMax(state), 'Status');
     out.push(head);
     a.rows.forEach(function (r) {
       var st = findStudent(state, groupId, r.code) || {};
       var line = [r.n, r.major || '', r.name, r.code, st.phone || '', st.email || ''];
       r.cells.slice(0, a.lectures).forEach(function (c) { line.push(c && c.present ? '1' : (c && c.excused ? 'E' : '')); });
-      line.push(r.recorded, r.attended, r.absent, r.excused, r.marks, r.marksAvailable, r.marksTerm, r.status);
+      var tm = typedOf(state, groupId, r.code);
+      var grand = Math.round((r.marks + tm.assignment + tm.presentation + tm.paper) * 100) / 100;
+      line.push(r.recorded, r.attended, r.absent, r.excused, r.marks, r.marksAvailable, r.marksTerm,
+        tm.assignment, tm.presentation, tm.paper, grand, r.status);
       out.push(line);
     });
     return toCsv(out);
@@ -13687,10 +13774,12 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
 srows.push({ cells: [C('(three or more absences)', ST.note)] });
     srows.push({ h: 10, cells: [C('')] });
     var headIdx = srows.length + 1;
-    srows.push({ h: 34, cells: ['Group', '#', 'Major', 'Name', 'ID', 'Phone', 'Email', 'Lectures held', 'Attended', 'Absent', 'Excused', 'Marks earned', 'Marks available', 'Marks /' + rules.marksTotal + ' (term)', 'Status'].map(function (h) { return C(h, ST.head); }) });
+    srows.push({ h: 34, cells: ['Group', '#', 'Major', 'Name', 'ID', 'Phone', 'Email', 'Lectures held', 'Attended', 'Absent', 'Excused', 'Marks earned', 'Marks available', 'Marks /' + rules.marksTotal + ' (term)', 'Assignment /20', 'Presentation /15', 'Paper /25', 'Total /' + planMax(state), 'Status'].map(function (h) { return C(h, ST.head); }) });
     groups.forEach(function (x) {
       x.a.rows.forEach(function (r, i) {
         var st = findStudent(state, x.g.id, r.code) || {};
+        var tm = typedOf(state, x.g.id, r.code);
+        var grand = Math.round((r.marks + tm.assignment + tm.presentation + tm.paper) * 100) / 100;
         var band = i % 2 === 1;
         var base = band ? ST.band : ST.text, basec = band ? ST.bandc : ST.center;
         srows.push({ cells: [
@@ -13698,22 +13787,23 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
           C(st.phone || '', base), C(st.email || '', base),
           C(r.recorded, basec), C(r.attended, basec), C(r.absent, basec), C(r.excused, basec),
           C(r.marks, basec), C(r.marksAvailable, basec), C(r.marksTerm, basec),
+          C(tm.assignment, basec), C(tm.presentation, basec), C(tm.paper, basec), C(grand, basec),
           C(r.status, r.status === 'Not allowed' ? ST.bad : base)
         ] });
       });
     });
     if (!groups.length) srows.push({ cells: [C('No groups yet', ST.note)] });
     sheets.push({
-      name: 'Summary', rows: srows, cols: [26, 8, 18, 20, 14, 16, 24, 9, 9, 8, 9, 9, 10, 10, 13],
-      freezeRow: headIdx, fit: true, autoFilter: 'A' + headIdx + ':O' + srows.length,
-      merges: ['A1:O1', 'A2:O2', 'A3:O3']
+      name: 'Summary', rows: srows, cols: [26, 8, 18, 20, 14, 16, 24, 9, 9, 8, 9, 9, 10, 10, 11, 11, 10, 11, 13],
+      freezeRow: headIdx, fit: true, autoFilter: 'A' + headIdx + ':S' + srows.length,
+      merges: ['A1:S1', 'A2:S2', 'A3:S3']
     });
 
     /* ---- per group ---- */
     function groupSheet(g, a, mode) {
       var cols = [5, 18, 20, 14];
       for (var i = 0; i < a.lectures; i++) cols.push(mode === 'times' ? 11 : 7);
-      cols.push(8, 10, 9, 9, 10, 10, 14);
+      cols.push(8, 10, 9, 9, 10, 10, 11, 11, 10, 11, 14);
       var lastCol = colName(cols.length - 1);
       var rows = [];
       rows.push({ h: 30, cells: [C(g.name + (mode === 'times' ? ' - scan times' : ' - attendance record'), ST.title)] });
@@ -13731,7 +13821,8 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
         var note = (byLecX[n] && !heldByLec[n]) ? ', not counted' : '';
         hd.push(mode === 'times' ? ('L' + n + dx + note) : ('Lecture ' + n + dx + note));
       }
-      hd = hd.concat(['Held', 'Attended', 'Absent', 'Excused', 'Marks earned', 'Marks avail.', 'Status']);
+      hd = hd.concat(['Held', 'Attended', 'Absent', 'Excused', 'Marks earned', 'Marks avail.',
+        'Assignment /20', 'Presentation /15', 'Paper /25', 'Total /' + planMax(state), 'Status']);
       rows.push({ h: 34, cells: hd.map(function (x) { return C(x, ST.head); }) });
       a.rows.forEach(function (r, i) {
         var band = i % 2 === 1;
@@ -13743,7 +13834,10 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
           else cells.push(C(pr ? '\u2713' : (ex ? 'E' : ''), pr ? ST.tick : (ex ? ST.note : basec)));
         });
         cells.push(C(r.recorded, basec), C(r.attended, basec), C(r.absent, basec), C(r.excused, basec), C(r.marks, basec), C(r.marksAvailable, basec));
-        cells.push(C(r.status, r.status === 'Not allowed' ? ST.bad : base));
+        var tm2 = typedOf(state, g.id, r.code);
+        cells.push(C(tm2.assignment, basec), C(tm2.presentation, basec), C(tm2.paper, basec),
+          C(Math.round((r.marks + tm2.assignment + tm2.presentation + tm2.paper) * 100) / 100, basec));
+        cells.push(C(r.status, r.status !== 'Not allowed' ? base : ST.bad));
         rows.push({ cells: cells });
       });
       return {
@@ -13878,6 +13972,12 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
         var mine = have[String(rs.code).toLowerCase()];
         if (!mine) { g.students.push(clone(rs)); return; }
         pickNewer(mine, rs, ['name', 'phone', 'email', 'major']);
+        /* the typed course marks travel on their own clock, so a mark entered on the phone
+           and a name edited on the computer both survive the merge */
+        if (rs.marks && typeof rs.marks === 'object' && (rs.marksAt || 0) > (mine.marksAt || 0)) {
+          mine.marks = clone(rs.marks);
+          mine.marksAt = rs.marksAt;
+        }
       });
     });
 
@@ -13999,6 +14099,8 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     syncNotices: syncNotices, markNoticeDelivered: markNoticeDelivered, undoNotice: undoNotice, noticeState: noticeState,
     noticeSnapshot: noticeSnapshot, NOTICE_AT: NOTICE_AT, missedLectures: missedLectures, excusedLectures: excusedLectures,
     applyTombstones: applyTombstones, tombHas: tombHas,
+    planOf: planOf, planMax: planMax, typedOf: typedOf, setTypedMark: setTypedMark, marksFor: marksFor,
+    clampMark: clampMark, fmt1: fmt1, TYPED_KEYS: TYPED_KEYS,
     LECTURES: LECTURES, MIN_LECTURE_COLUMNS: MIN_LECTURE_COLUMNS, MAX_LECTURES: MAX_LECTURES,
     MARKS_PER_LECTURE: MARKS_PER_LECTURE, MAX_MARKS: MAX_MARKS, ABSENCES_BAR: ABSENCES_BAR
   };
@@ -14018,7 +14120,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   var ui = {
     tab: 'scan', groupId: null, sessionId: null, scanning: false, lastSeen: {}, stream: null,
     editCode: null, lecEdit: null, showNotices: true, searchRecords: '', searchStudents: '', noticePending: null,
-    cellMenu: null, createdNotice: null
+    cellMenu: null, createdNotice: null, student: null
   };
   try { ui.groupId = localStorage.getItem(GKEY) || null; } catch (e) {}
 
@@ -14197,7 +14299,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     var main = document.getElementById('app');
     if (ui.tab === 'setup') main.innerHTML = viewSetup(g);
     else if (ui.tab === 'scan') main.innerHTML = viewScan(g);
-    else if (ui.tab === 'records') main.innerHTML = viewRecords(g);
+    else if (ui.tab === 'records') main.innerHTML = (g && ui.student && L.findStudent(state, g.id, ui.student)) ? viewStudent(g, ui.student) : viewRecords(g);
     else main.innerHTML = viewExport(g);
     if (ui.tab === 'scan') afterScanRender();
   }
@@ -14608,17 +14710,17 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       return '<tr class="' + (r.status === 'Not allowed' ? 'notallowed' : '') + '">' +
         '<td class="n">' + r.n + '</td>' +
         '<td class="maj"><input class="majIn" data-act="stu-major" data-code="' + esc(r.code) + '" value="' + esc(r.major || '') + '" placeholder="-" aria-label="Major for ' + esc(r.name) + '"></td>' +
-        '<td class="nm" title="' + esc(r.name) + '"><span class="nmName">' + esc(r.name) + '</span>' +
+        '<td class="nm tapName" title="Open ' + esc(r.name) + '" data-act="open-student" data-code="' + esc(r.code) + '"><span class="nmName">' + esc(r.name) + '</span>' +
         '<span class="nmId mono">' + esc(r.code) + '</span>' +
         '<span class="nmSum">Abs ' + r.absent + (r.excused ? ' (+' + r.excused + 'E)' : '') + ' · ' + r.marks + '/' + r.marksAvailable + '</span></td>' +
-        '<td class="id mono" title="' + esc(r.code) + '">' + esc(r.code) + '</td>' + cells +
+        '<td class="id mono tapName" title="Open ' + esc(r.name) + '" data-act="open-student" data-code="' + esc(r.code) + '">' + esc(r.code) + '</td>' + cells +
         '<td class="num r1">' + r.absent + (r.excused ? '<span class="excTag" title="excused absences">E' + r.excused + '</span>' : '') + '</td>' +
         '<td class="num marks r2" title="marks earned so far / marks available so far">' + r.marks + '<span class="muted small"> / ' + r.marksAvailable + '</span></td>' +
         '<td class="stat r3"><span class="badge ' + (r.status === 'Not allowed' ? 'bad' : 'ok') + '">' + r.status + '</span></td></tr>';
     }).join('');
 
     var grid = '<div class="card"><h2>Attendance by lecture</h2>' +
-      '<div class="muted" style="margin-bottom:6px">Tap a cell to mark present or take it back. <b>Press and hold a cell</b> for an excused absence. Swipe the grid sideways; Abs, Marks and Status stay on the right.</div>' +
+      '<div class="muted" style="margin-bottom:6px">Tap a cell to mark present or take it back. <b>Press and hold a cell</b> for an excused absence. <b>Tap a name or an ID</b> to open that student\u2019s marks. Swipe the grid sideways; Abs, Marks and Status stay on the right.</div>' +
       '<div class="gridwrap"><table class="att"><thead><tr><th class="n">#</th><th class="maj">Major</th><th class="nm">Name</th><th class="id">ID</th>' +
       heads + '<th class="num r1">Abs</th><th class="num r2" title="marks earned so far / marks available so far">Marks</th><th class="r3">Status</th></tr></thead>' +
       '<tbody>' + (body || '<tr><td colspan="' + (a.lectures + 7) + '" class="muted">' + (q ? 'Nobody matches that search.' : 'No students yet.') + '</td></tr>') + '</tbody></table></div>' +
@@ -14631,7 +14733,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       '<th class="num">Attended</th><th class="num">Absent</th><th class="num">Excused</th><th class="num">Marks so far</th><th>Status</th></tr></thead><tbody>' +
       rows.map(function (r) {
         return '<tr class="' + (r.status === 'Not allowed' ? 'notallowed' : '') + '">' +
-          '<td class="n">' + r.n + '</td><td class="nm">' + esc(r.name) + '</td><td class="id mono">' + esc(r.code) + '</td>' +
+          '<td class="n">' + r.n + '</td><td class="nm tapName" title="Open ' + esc(r.name) + '" data-act="open-student" data-code="' + esc(r.code) + '">' + esc(r.name) + '</td><td class="id mono tapName" title="Open ' + esc(r.name) + '" data-act="open-student" data-code="' + esc(r.code) + '">' + esc(r.code) + '</td>' +
           '<td class="num">' + r.attended + '</td><td class="num">' + r.absent + '</td><td class="num">' + r.excused + '</td>' +
           '<td class="num marks">' + r.marks + '<span class="muted small"> / ' + r.marksAvailable + '</span></td>' +
           '<td class="stat"><span class="badge ' + (r.status === 'Not allowed' ? 'bad' : 'ok') + '">' + r.status + '</span></td></tr>';
@@ -14692,12 +14794,67 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     return sel + pending + alarm + grid + pendingLec + term + logCard + lecPanel + ses + termDates;
   }
 
+  /* ---------- one student: the four course items and the total ---------- */
+  function viewStudent(g, code) {
+    if (!g) return viewRecords(g);
+    var st = L.findStudent(state, g.id, code);
+    if (!st) return viewRecords(g);
+    var mf = L.marksFor(state, g.id, code);
+    var at = mf.attendance;
+    var rules = L.rulesOf(state);
+    var rows = mf.items.map(function (it) {
+      var note = it.computed
+        ? 'Worked out by the app from the lectures that were held' +
+          (at ? ': ' + at.marks + ' of ' + at.available + ' marks available so far, ' + at.recorded + ' lecture' + (at.recorded === 1 ? '' : 's') + ' counted' : '')
+        : 'Type the mark, 0 to ' + it.max + '. Decimals are fine.';
+      var right = it.computed
+        ? '<span class="markVal">' + L.fmt1(it.value) + '</span> <span class="muted small">/ ' + it.max + '</span>'
+        : '<input type="number" inputmode="decimal" min="0" max="' + it.max + '" step="0.1" value="' + L.fmt1(it.value) + '"' +
+          ' data-act="mark-input" data-key="' + it.key + '" data-code="' + esc(code) + '"' +
+          ' aria-label="' + esc(it.en) + ' mark out of ' + it.max + '"> <span class="muted small">/ ' + it.max + '</span>';
+      return '<tr><td><b>' + esc(it.en) + '</b> <span class="muted">' + esc(it.zh) + '</span>' +
+        '<div class="small muted">' + esc(note) + '</div></td><td class="v">' + right + '</td></tr>';
+    }).join('');
+
+    var attLine = '';
+    if (at) {
+      attLine = '<div class="muted" style="margin-top:6px">Attended ' + at.attended + ' of ' + at.recorded + ' lectures held' +
+        (at.excused ? ' &middot; ' + at.excused + ' excused (not counted)' : '') +
+        ' &middot; ' + at.absent + ' absent.</div>';
+    }
+
+    var alarm = '';
+    if (at && at.status === 'Not allowed') {
+      alarm = '<div class="card alarm"><h2>Cannot sit the final exam</h2><div class="muted">' + rules.absenceLimit +
+        ' absences in the term. This is the same rule the Records tab applies; nothing on this page changes it.</div></div>';
+    }
+
+    return '<div class="card"><h2>' + esc(st.name) + '</h2>' +
+      '<div class="who">' +
+      '<button class="btn sec tiny" data-act="student-back">&#8592; Records</button>' +
+      '<span class="badge mono">' + esc(st.code) + '</span>' +
+      (st.major ? '<span class="badge">' + esc(st.major) + '</span>' : '') +
+      (st.phone ? '<span class="badge">' + esc(st.phone) + '</span>' : '') +
+      (st.email ? '<span class="badge">' + esc(st.email) + '</span>' : '') +
+      '<span class="badge ' + (at && at.status === 'Not allowed' ? 'bad' : 'ok') + '">' + (at ? esc(at.status) : 'OK') + '</span>' +
+      '<button class="btn sec tiny" data-act="edit-student" data-code="' + esc(st.code) + '">Edit details</button>' +
+      '</div>' + attLine +
+      '<div class="muted" style="margin-top:10px">Course total: attendance ' + rules.marksTotal + ' + assignment 20 + presentation 15 + paper 25 = ' + mf.max + '. The attendance part is computed by the app; the other three are yours to type.</div>' +
+      '<div style="margin-top:10px;overflow-x:auto"><table class="marks"><thead><tr><th>Item</th><th class="v">Mark</th></tr></thead><tbody>' +
+      rows +
+      '<tr class="total"><td>Total</td><td class="v">' + L.fmt1(mf.total) + ' <span class="muted small">/ ' + mf.max + '</span></td></tr>' +
+      '</tbody></table></div>' +
+      '<div class="muted" style="margin-top:10px">A mark is saved when you leave the box. It cannot go below 0 or above its maximum, and it stays with this student on this device and in the synced sheet.</div>' +
+      '</div>' + alarm;
+  }
+
   /* ---------- save / export ---------- */
   function viewExport(g) {
     var a = g ? L.attendance(state, g.id) : { sessions: [], rows: [], lectures: L.MIN_LECTURE_COLUMNS };
     var totalScans = state.scans.filter(function (s) { return !s.dup && !s.void; }).length;
     return '<div class="card"><h2>Excel file</h2>' +
       '<div class="muted">One workbook: a Summary for every group, then per group the attendance grid with ticks, the same grid with the scan times, a scan log, the lecture list and the notice log. It grows with your lectures: ' + a.lectures + ' columns now.</div>' +
+      '<div class="muted" style="margin-top:6px">The Summary and every group sheet carry the four course items: the attendance marks the app computes, then Assignment /20, Presentation /15, Paper /25 and the Total /' + L.planMax(state) + '.</div>' +
       '<div class="row" style="margin-top:12px"><button class="btn big" data-act="dl-xlsx">Download Excel (.xlsx)</button></div>' +
       '<div class="row" style="margin-top:10px"><button class="btn sec" data-act="dl-csv">Download this group as CSV</button></div>' +
       '<div class="muted" style="margin-top:8px">' + (g ? esc(g.name) + ': ' + a.rows.length + ' students, ' + a.sessions.length + ' lectures, ' + totalScans + ' records in total.' : '') + '</div></div>' +
@@ -15033,7 +15190,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     var g = curGroup();
     if (name === 'tab') {
       var target = el.getAttribute('data-tab');
-      var leave = function () { ui.tab = target; if (target !== 'scan') stopCam(); render(); };
+      var leave = function () { ui.tab = target; if (target !== 'records') ui.student = null; if (target !== 'scan') stopCam(); render(); };
       var openSes = ui.sessionId ? L.getSession(state, ui.sessionId) : null;
       if (ui.tab === 'scan' && target !== 'scan' && openSes && !openSes.held) {
         var scanned = L.firstScans(state, openSes.id).length;
@@ -15050,6 +15207,8 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       leave(); return;
     }
     if (name === 'banner-close') { var b = $('banner'); if (b) b.className = 'banner'; return; }
+    if (name === 'open-student') { ui.student = el.getAttribute('data-code'); ui.tab = 'records'; render(); try { window.scrollTo(0, 0); } catch (e) {} return; }
+    if (name === 'student-back') { ui.student = null; render(); try { window.scrollTo(0, 0); } catch (e) {} return; }
     if (name === 'new-group') {
       askText('New group', 'For example Group 1, or Group 2 (Monday).', 'Group ' + (state.groups.length + 1)).then(function (nm) {
         if (nm == null) return;
@@ -15106,7 +15265,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       });
       return;
     }
-    if (name === 'edit-student') { ui.editCode = el.getAttribute('data-code'); ui.tab = 'setup'; render(); return; }
+    if (name === 'edit-student') { ui.editCode = el.getAttribute('data-code'); ui.student = null; ui.tab = 'setup'; render(); return; }
     if (name === 'cancel-edit') { ui.editCode = null; render(); return; }
     if (name === 'save-student') {
       if (!g) return;
@@ -15499,6 +15658,18 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       return;
     }
     var a = el.getAttribute('data-act');
+    if (a === 'mark-input') {
+      var gm = curGroup();
+      if (!gm) return;
+      var raw = String(el.value == null ? '' : el.value).trim();
+      var got = L.setTypedMark(state, gm.id, el.getAttribute('data-code'), el.getAttribute('data-key'), raw);
+      save(); render();
+      if (got == null) { toast('That mark was not saved.', 3000); return; }
+      if (raw !== '' && Math.abs(parseFloat(raw) - got) > 0.0001) {
+        toast('Kept at ' + L.fmt1(got) + ': a mark cannot go below 0 or above its maximum.', 4000);
+      }
+      return;
+    }
     if (a === 'ses-held') {
       L.setHeld(state, el.getAttribute('data-id'), el.checked);
       save(); render();
@@ -15557,7 +15728,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     var b = e.target.closest('[data-act]');
     if (!b) return;
     var a = b.getAttribute('data-act');
-    if (a === 'ses-date' || a === 'ses-label' || a === 'ses-lec' || a === 'stu-major') return;
+    if (a === 'ses-date' || a === 'ses-label' || a === 'ses-lec' || a === 'stu-major' || a === 'mark-input') return;
     if (Date.now() - holdFired < 700) { e.preventDefault(); return; }
     e.preventDefault();
     act(a, b);
@@ -15611,6 +15782,10 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     printCards: printCards,
     curGroup: curGroup,
     migrate: function () { return L.migrate(state); },
+    marksFor: function (code) { var g = curGroup(); return g ? L.marksFor(state, g.id, code) : null; },
+    setTypedMark: function (code, key, v) { var g = curGroup(); if (!g) return null; var got = L.setTypedMark(state, g.id, code, key, v); save(); render(); return got; },
+    openStudent: function (code) { ui.student = code; ui.tab = 'records'; render(); },
+    studentPage: function (code) { var g = curGroup(); return g ? viewStudent(g, code) : ''; },
     /* decode the QR a card actually prints, to prove the codes still scan */
     qrDecode: function (code) {
       return new Promise(function (resolve, reject) {
