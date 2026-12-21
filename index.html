@@ -27,6 +27,14 @@ header .mark{display:inline-flex;align-items:center;justify-content:center;width
 header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
 header .stat{font-size:12.5px;color:#9aa7bd;padding-left:12px;border-left:1px solid rgba(255,255,255,.12)}
 header .save{margin-left:auto;font-size:12px;color:#7ee2a8;font-variant-numeric:tabular-nums}
+header .syncBadge{margin-left:auto;border:0;border-radius:99px;padding:7px 12px;font-size:11.5px;font-weight:700;font-family:inherit;cursor:pointer;background:rgba(255,255,255,.1);color:#9aa7bd;white-space:nowrap}
+header .syncBadge.ok{background:#123a26;color:#7ee2a8}
+header .syncBadge.warn{background:#3d2c0c;color:#ffd48a}
+header .syncBadge.bad{background:#3d1512;color:#ffb4ae}
+header .save{margin-left:10px}
+ol.steps{margin:8px 0 0;padding-left:22px;font-size:13px;line-height:1.65;color:#333}
+ol.steps li{margin:2px 0}
+.card .scriptHint{background:#f7f9fc;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12.5px;color:var(--muted);margin-top:10px}
 .banner{display:none;align-items:center;gap:10px;justify-content:space-between;background:#fff8e6;border-bottom:1px solid #f2d08a;color:#7a4b00;padding:10px 16px;font-size:13px}
 .banner.on{display:flex}
 nav{display:flex;gap:6px;padding:8px 14px;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -265,6 +273,7 @@ table.stmt th,table.stmt td{border:1px solid #bbb;padding:4px 6px;text-align:lef
 <header>
   <div class="brand"><span class="mark">QR</span><h1>Attendance</h1></div>
   <span class="stat" id="stat">-</span>
+  <button class="syncBadge off" id="syncBadge" data-act="open-sync" title="Sync between devices">Sync off</button>
   <span class="save" id="saveInfo"></span>
 </header>
 <div class="banner" id="banner"></div>
@@ -12930,6 +12939,7 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
         if (n > 0) state.settings[k] = n;
       }
     });
+    state.settingsAt = Date.now();
     return settingsOf(state);
   }
   /* ---------- lectures (sessions) ---------- */
@@ -13347,6 +13357,94 @@ function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, 
   }
   function round1v(n) { return Math.round((parseFloat(n) || 0) * 10) / 10; }
   function fmt1(n) { return round1v(n).toFixed(1); }
+
+  /* ---------- moving the data between devices with a file ---------- */
+  /* Two files instead of one so each is small and each says what it is. A student is the
+     same student when the group and the student ID match: importing merges, it never doubles. */
+  function exportStudents(state) {
+    return {
+      kind: 'qr-attendance-students', version: 1, app: 'QR Attendance', exportedAt: Date.now(),
+      settings: clone(state.settings || {}), settingsAt: state.settingsAt || 0,
+      groups: (state.groups || []).map(function (g) {
+        return { id: g.id, name: g.name, students: clone(g.students || []) };
+      }),
+      tomb: { groups: (state.tomb && state.tomb.groups) || [], students: (state.tomb && state.tomb.students) || [] }
+    };
+  }
+  function exportRecords(state) {
+    return {
+      kind: 'qr-attendance-records', version: 1, app: 'QR Attendance', exportedAt: Date.now(),
+      groups: (state.groups || []).map(function (g) { return { id: g.id, name: g.name }; }),
+      sessions: clone(state.sessions || []), scans: clone(state.scans || []), notices: clone(state.notices || []),
+      tomb: {
+        groups: (state.tomb && state.tomb.groups) || [], sessions: (state.tomb && state.tomb.sessions) || [],
+        notices: (state.tomb && state.tomb.notices) || []
+      }
+    };
+  }
+  function fileKind(inc) {
+    if (!inc || typeof inc !== 'object') return 'unknown';
+    if (inc.kind === 'qr-attendance-students' || inc.kind === 'qr-attendance-records') return inc.kind;
+    if (Array.isArray(inc.groups) && (Array.isArray(inc.scans) || Array.isArray(inc.sessions))) return 'qr-attendance-backup';
+    return 'unknown';
+  }
+  function stateCounts(state) {
+    var students = 0;
+    (state.groups || []).forEach(function (g) { students += (g.students || []).length; });
+    var scans = (state.scans || []).filter(function (s) { return !s.void; }).length;
+    return { groups: (state.groups || []).length, students: students, sessions: (state.sessions || []).length, scans: scans, notices: (state.notices || []).length };
+  }
+  /* records whose student is not on this device yet: they are kept, they just cannot show in a grid */
+  function orphanScans(state) {
+    var byGroup = {}, ses = {};
+    (state.groups || []).forEach(function (g) {
+      var set = {};
+      (g.students || []).forEach(function (x) { set[String(x.code).toLowerCase()] = 1; });
+      byGroup[g.id] = set;
+    });
+    (state.sessions || []).forEach(function (x) { ses[x.id] = x.groupId; });
+    var n = 0;
+    (state.scans || []).forEach(function (x) {
+      if (x.void) return;
+      var gid = ses[x.sessionId];
+      if (!gid) return;
+      if (!(byGroup[gid] || {})[String(x.code).toLowerCase()]) n++;
+    });
+    return n;
+  }
+  /* Merge a students file, a records file or a full backup into this copy. Nothing is deleted. */
+  function importFile(state, inc) {
+    var kind = fileKind(inc);
+    if (kind === 'unknown') return { ok: false, error: 'That file is not an attendance export.' };
+    var before = stateCounts(state), part;
+    if (kind === 'qr-attendance-students') {
+      part = {
+        groups: clone(inc.groups || []), settings: clone(inc.settings || {}), settingsAt: inc.settingsAt || 0,
+        tomb: clone(inc.tomb || emptyTomb()), sessions: [], scans: [], notices: []
+      };
+    } else if (kind === 'qr-attendance-records') {
+      part = {
+        groups: (inc.groups || []).map(function (g) { return { id: g.id, name: g.name, students: [] }; }),
+        sessions: clone(inc.sessions || []), scans: clone(inc.scans || []), notices: clone(inc.notices || []),
+        tomb: clone(inc.tomb || emptyTomb())
+      };
+    } else {
+      part = clone(inc);
+    }
+    if (!part.tomb || typeof part.tomb !== 'object') part.tomb = emptyTomb();
+    ['groups', 'students', 'sessions', 'notices'].forEach(function (k) { if (!Array.isArray(part.tomb[k])) part.tomb[k] = []; });
+    if (!Array.isArray(part.groups)) part.groups = [];
+    var merged = mergeStates(state, part);
+    migrate(merged);
+    var after = stateCounts(merged);
+    return {
+      ok: true, kind: kind, state: merged, orphans: orphanScans(merged), totals: after,
+      added: {
+        groups: after.groups - before.groups, students: after.students - before.students,
+        sessions: after.sessions - before.sessions, scans: after.scans - before.scans, notices: after.notices - before.notices
+      }
+    };
+  }
 
   /* ---------- notices ---------- */
   function noticeFor(state, groupId, code, atMs) {
@@ -13972,6 +14070,10 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
         var mine = have[String(rs.code).toLowerCase()];
         if (!mine) { g.students.push(clone(rs)); return; }
         pickNewer(mine, rs, ['name', 'phone', 'email', 'major']);
+        /* a device that only had a name still picks up the major and the phone from the file */
+        ['major', 'phone', 'email'].forEach(function (f) {
+          if ((mine[f] == null || mine[f] === '') && rs[f] != null && rs[f] !== '') mine[f] = rs[f];
+        });
         /* the typed course marks travel on their own clock, so a mark entered on the phone
            and a name edited on the computer both survive the merge */
         if (rs.marks && typeof rs.marks === 'object' && (rs.marksAt || 0) > (mine.marksAt || 0)) {
@@ -14051,8 +14153,13 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
         if (!dup) out.tomb[k].push(clone(t));
       });
     });
-    if ((b.settingsAt || 0) > (out.settingsAt || 0) && b.settings) { out.settings = clone(b.settings); out.settingsAt = b.settingsAt; }
-    else if (!out.settings && b.settings) out.settings = clone(b.settings);
+    var settingsEmpty = !out.settings || !['org', 'course', 'term', 'teacher', 'marksTotal', 'plannedLectures', 'absenceLimit'].some(function (k) {
+      return out.settings[k] !== undefined && out.settings[k] !== '';
+    });
+    if (b.settings && ((b.settingsAt || 0) > (out.settingsAt || 0) || settingsEmpty)) {
+      out.settings = clone(b.settings);
+      out.settingsAt = b.settingsAt || out.settingsAt || 0;
+    }
     if (b.createdAt && (!out.createdAt || b.createdAt < out.createdAt)) out.createdAt = b.createdAt;
     out.schema = SCHEMA;
     out.version = SCHEMA;
@@ -14100,12 +14207,110 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     noticeSnapshot: noticeSnapshot, NOTICE_AT: NOTICE_AT, missedLectures: missedLectures, excusedLectures: excusedLectures,
     applyTombstones: applyTombstones, tombHas: tombHas,
     planOf: planOf, planMax: planMax, typedOf: typedOf, setTypedMark: setTypedMark, marksFor: marksFor,
+    exportStudents: exportStudents, exportRecords: exportRecords, importFile: importFile, fileKind: fileKind,
+    stateCounts: stateCounts, orphanScans: orphanScans,
     clampMark: clampMark, fmt1: fmt1, TYPED_KEYS: TYPED_KEYS,
     LECTURES: LECTURES, MIN_LECTURE_COLUMNS: MIN_LECTURE_COLUMNS, MAX_LECTURES: MAX_LECTURES,
     MARKS_PER_LECTURE: MARKS_PER_LECTURE, MAX_MARKS: MAX_MARKS, ABSENCES_BAR: ABSENCES_BAR
   };
 });
 
+</script>
+<script type="text/plain" id="appsScriptSrc">
+/** QR Attendance sync storage.
+ *  One Google Sheet holds the whole app state. The app reads it and writes it.
+ *  Paste this file into the sheet: Extensions > Apps Script.
+ *  Then Deploy > New deployment > gear > Web app, execute as Me, access Anyone,
+ *  and copy the URL that ends in /exec into the app.
+ */
+var STATE_SHEET = 'state';
+var CHUNK = 45000;
+
+function doGet(e) {
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); } catch (err) {}
+  try {
+    var op = String((e && e.parameter && e.parameter.op) || 'read').toLowerCase();
+    if (op === 'read') return json({ state: readState(), at: readAt() });
+    return json({ error: 'unknown op: ' + op });
+  } catch (err) {
+    return json({ error: String(err && err.message ? err.message : err) });
+  } finally {
+    try { lock.releaseLock(); } catch (err2) {}
+  }
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); } catch (err) {}
+  try {
+    var body = {};
+    try { body = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return json({ error: 'body is not JSON' }); }
+    if (!body.state || !body.state.groups) return json({ error: 'no state in body' });
+    var at = body.at || Date.now();
+    writeState(body.state, at);
+    return json({ ok: true, at: at });
+  } catch (err) {
+    return json({ error: String(err && err.message ? err.message : err) });
+  } finally {
+    try { lock.releaseLock(); } catch (err2) {}
+  }
+}
+
+function stateSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(STATE_SHEET);
+  if (!sh) {
+    sh = ss.insertSheet(STATE_SHEET);
+    sh.getRange(1, 1, 1, 2).setValues([['json part', 'saved at']]).setFontWeight('bold');
+    sh.setColumnWidth(1, 900);
+  }
+  return sh;
+}
+
+function readState() {
+  var sh = stateSheet();
+  var last = sh.getLastRow();
+  if (last < 2) return null;
+  var values = sh.getRange(2, 1, last - 1, 2).getValues();
+  var text = '';
+  for (var i = 0; i < values.length; i++) text += (values[i][0] || '');
+  if (!text) return null;
+  return JSON.parse(text);
+}
+
+function readAt() {
+  var sh = stateSheet();
+  var last = sh.getLastRow();
+  if (last < 2) return 0;
+  var values = sh.getRange(2, 2, last - 1, 1).getValues();
+  var at = 0;
+  for (var i = 0; i < values.length; i++) at = Math.max(at, Number(values[i][0]) || 0);
+  return at;
+}
+
+function writeState(state, at) {
+  var sh = stateSheet();
+  var text = JSON.stringify(state);
+  var rows = [];
+  for (var i = 0; i < text.length; i += CHUNK) rows.push([text.slice(i, i + CHUNK), at]);
+  sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 2).clearContent();
+  sh.getRange(2, 1, rows.length, 2).setValues(rows);
+}
+
+function json(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Run this once from the editor to check the sheet works. */
+function selfTest() {
+  var before = readState();
+  writeState({ groups: [{ id: 'test', name: 'Test', students: [] }], sessions: [], scans: [] }, Date.now());
+  var after = readState();
+  if (!after || !after.groups) throw new Error('write then read failed');
+  if (before) writeState(before, Date.now()); else writeState({ groups: [], sessions: [], scans: [] }, Date.now());
+  Logger.log('OK: the sheet stores and returns the app data.');
+}
 </script>
 <script>
 /* QR Attendance - classroom app. Pure browser, no server, no install. */
@@ -14120,7 +14325,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   var ui = {
     tab: 'scan', groupId: null, sessionId: null, scanning: false, lastSeen: {}, stream: null,
     editCode: null, lecEdit: null, showNotices: true, searchRecords: '', searchStudents: '', noticePending: null,
-    cellMenu: null, createdNotice: null, student: null
+    cellMenu: null, createdNotice: null, student: null, importResult: ''
   };
   try { ui.groupId = localStorage.getItem(GKEY) || null; } catch (e) {}
 
@@ -14302,6 +14507,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     else if (ui.tab === 'records') main.innerHTML = (g && ui.student && L.findStudent(state, g.id, ui.student)) ? viewStudent(g, ui.student) : viewRecords(g);
     else main.innerHTML = viewExport(g);
     if (ui.tab === 'scan') afterScanRender();
+    syncBadge();
   }
   /* ---------- scan ---------- */
   function lectureOptions(g, selected) {
@@ -14852,7 +15058,15 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   function viewExport(g) {
     var a = g ? L.attendance(state, g.id) : { sessions: [], rows: [], lectures: L.MIN_LECTURE_COLUMNS };
     var totalScans = state.scans.filter(function (s) { return !s.dup && !s.void; }).length;
-    return '<div class="card"><h2>Excel file</h2>' +
+    var moveCard = '<div class="card"><h2>Move to another device (no Google account)</h2>' +
+      '<div class="muted">On the phone press the two buttons below, send the two files to the computer (WhatsApp, email, AirDrop or a cable), then on the computer press <b>Import a file</b> and choose each one. Nothing is deleted. A student with the same ID in the same group is merged, never doubled, and the attendance records attach to the students by ID.</div>' +
+      '<div class="row" style="margin-top:12px"><button class="btn" data-act="dl-students">Export students file</button>' +
+      '<button class="btn sec" data-act="dl-records">Export records file</button></div>' +
+      '<div class="row" style="margin-top:10px"><input type="file" id="importFile" accept=".json,application/json" style="flex:1;min-width:180px">' +
+      '<button class="btn" data-act="import-file">Import a file</button></div>' +
+      (ui.importResult ? '<div class="hint" style="margin-top:10px">' + ui.importResult + '</div>' : '') +
+      '<div class="muted" style="margin-top:8px">The students file holds the class lists, the majors, the phones and the course details. The records file holds the lectures, the held flags and every scan. Import them in either order; records show up in the grid as soon as their students are on the device. A full backup from the card below can be imported here too.</div></div>';
+    return moveCard + '<div class="card"><h2>Excel file</h2>' +
       '<div class="muted">One workbook: a Summary for every group, then per group the attendance grid with ticks, the same grid with the scan times, a scan log, the lecture list and the notice log. It grows with your lectures: ' + a.lectures + ' columns now.</div>' +
       '<div class="muted" style="margin-top:6px">The Summary and every group sheet carry the four course items: the attendance marks the app computes, then Assignment /20, Presentation /15, Paper /25 and the Total /' + L.planMax(state) + '.</div>' +
       '<div class="row" style="margin-top:12px"><button class="btn big" data-act="dl-xlsx">Download Excel (.xlsx)</button></div>' +
@@ -14875,7 +15089,7 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
       '<div class="card"><h2>How this works</h2>' +
       '<div class="muted">A lecture counts only after you mark it held, so a stray tap cannot make anybody absent. Absent means a student has no record for a lecture that counted. An excused absence is a third state: it is kept, it shows as E in the grid, and it never counts towards the ' + L.rulesOf(state).absenceLimit + ' that bar the exam.</div>' +
       '<div class="muted" style="margin-top:8px">Marks: ' + L.rulesOf(state).marksPerLecture + ' for each lecture that counts, ' + L.rulesOf(state).marksTotal + ' in the term. The average is always shown against the marks available so far, not against the term total.</div>' +
-      '<div class="muted" style="margin-top:8px">Two devices: download the backup here, then open this page on the other device, choose the backup file and press <b>Restore: replace everything</b>. If both devices have records, use <b>Restore: add what is in the file</b> instead, and the two sets are merged.</div>' +
+      '<div class="muted" style="margin-top:8px">Two devices: use the first card. Export the students file and the records file here, send them over, then press <b>Import a file</b> on the other device for each one. If both devices already have records, importing merges them and nothing is deleted. The full backup below does the same thing in a single file.</div>' +
       '</div>' +
 
       '<div class="card"><h2>Start over</h2>' +
@@ -15044,6 +15258,20 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   function setSyncStatus(text, bad) {
     var el = $('syncStatus');
     if (el) { el.textContent = text; el.className = 'syncStatus' + (bad ? ' bad' : ''); }
+    syncBadge();
+  }
+  /* the header badge: sync off, synced, or not synced, visible on every tab */
+  function syncBadge() {
+    var el = $('syncBadge');
+    if (!el) return;
+    var st = syncState(), text, cls, title;
+    if (!st.url) { text = 'Sync off'; cls = 'off'; title = 'The Google Sheet bridge is not set up on this device. Tap to set it up.'; }
+    else if (st.pending) { text = 'Not synced'; cls = 'bad'; title = 'The last sync did not go through. Tap to try again.'; }
+    else if (st.last) { text = 'Synced ' + L.hm(st.last); cls = 'ok'; title = 'Last sync ' + L.longDate(st.last) + ' at ' + L.hm(st.last); }
+    else { text = 'Sync ready'; cls = 'warn'; title = 'The address is saved but no sync has run yet. Tap to sync.'; }
+    el.textContent = text;
+    el.className = 'syncBadge ' + cls;
+    el.title = title;
   }
   function syncCall(url, body) {
     var opts = body
@@ -15091,15 +15319,32 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
   }
   function viewSync() {
     var st = syncState();
-    return '<div class="card"><h2>Sync between devices</h2>' +
-      '<div class="muted">One Google Sheet in your own account holds the data. The phone and the computer both read and write it, so the same students and lectures appear on both.</div>' +
-      '<div class="muted" style="margin-top:6px">Leave the box empty to keep working on this device only.</div>' +
-      '<label class="f" style="margin-top:10px">Web app URL<input id="syncUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(st.url) + '"></label>' +
+    var stateText = !st.url ? 'Sync is off on this device.'
+      : (st.last ? 'Last sync ' + L.longDate(st.last) + ' at ' + L.hm(st.last) : 'The address is saved but no sync has run yet.')
+        + (st.pending ? ' Some changes have not reached the sheet yet.' : '');
+    return '<div class="card" id="syncCard"><h2>Sync between devices</h2>' +
+      '<div class="muted">One Google Sheet in your own Google account holds the data. The phone and the computer both read and write that one copy, so the same students, lectures and marks appear on both. The sheet always keeps the newer value: students are matched by student ID, lectures by lecture number.</div>' +
+      '<h3>Set it up once</h3>' +
+      '<ol class="steps">' +
+      '<li>Open your Google Sheet named <b>QR Attendance</b> (or make one at sheets.new).</li>' +
+      '<li>Click <b>Extensions</b>, then <b>Apps Script</b>.</li>' +
+      '<li>Select all the code in the editor, delete it, and paste the file you download here.</li>' +
+      '<li>Save it (Ctrl+S, or the disk icon).</li>' +
+      '<li>Click <b>Deploy</b>, then <b>New deployment</b>. Click the gear, choose <b>Web app</b>.</li>' +
+      '<li>Execute as: <b>Me</b>. Who has access: <b>Anyone</b>. Click Deploy.</li>' +
+      '<li>Copy the <b>Web app URL</b> (it ends in /exec).</li>' +
+      '<li>Paste it in the box below on this device, press <b>Save address</b>, then <b>Sync now</b>.</li>' +
+      '<li>Do the same on the other device with the same URL.</li>' +
+      '</ol>' +
+      '<div class="row" style="margin-top:10px"><button class="btn sec" data-act="dl-script">Download the script file</button>' +
+      '<span class="muted">Paste it into the Apps Script editor in step 3.</span></div>' +
+      '<div class="scriptHint">After the first sync a tab named <b>state</b> appears in the sheet. That tab is your data, and it is the copy both devices use. The URL is the key to that sheet: anyone who has it can read and write your attendance, so keep it to yourself.</div>' +
+      '<label class="f" style="margin-top:12px">Web app URL<input id="syncUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(st.url) + '"></label>' +
       '<div class="row" style="margin-top:10px">' +
       '<button class="btn" data-act="sync-save">Save address</button>' +
       '<button class="btn sec" data-act="sync-now">Sync now</button>' +
       '<button class="btn sec" data-act="sync-off">Turn sync off</button></div>' +
-      '<div class="syncStatus" id="syncStatus">' + (st.url ? (st.last ? 'Last sync ' + L.longDate(st.last) + ' ' + L.hm(st.last) : 'Not synced yet') + (st.pending ? ' · changes waiting' : '') : 'Sync is off.') + '</div>' +
+      '<div class="syncStatus' + (st.pending ? ' bad' : '') + '" id="syncStatus">' + esc(stateText) + '</div>' +
       '</div>';
   }
 
@@ -15608,6 +15853,57 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     if (name === 'dl-xlsx') { dlXlsx(); return; }
     if (name === 'dl-csv') { dlCsv(); return; }
     if (name === 'dl-backup') { dlBackup(); return; }
+    if (name === 'dl-students') {
+      download('attendance-students-' + stamp() + '.json', new Blob([JSON.stringify(L.exportStudents(state), null, 1)], { type: 'application/json' }));
+      toast('Students file downloaded. Send it to the other device.', 4000);
+      return;
+    }
+    if (name === 'dl-records') {
+      download('attendance-records-' + stamp() + '.json', new Blob([JSON.stringify(L.exportRecords(state), null, 1)], { type: 'application/json' }));
+      toast('Records file downloaded. Send it to the other device.', 4000);
+      return;
+    }
+    if (name === 'dl-script') {
+      var src = $('appsScriptSrc');
+      download('QR-Attendance-sync.gs.txt', new Blob([src ? src.textContent : ''], { type: 'text/plain' }));
+      toast('Script downloaded. Paste it into the Apps Script editor.', 4000);
+      return;
+    }
+    if (name === 'import-file') {
+      var f = $('importFile');
+      if (!f || !f.files || !f.files[0]) { toast('Choose the file first.', 3000); return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var inc = null;
+        try { inc = JSON.parse(fr.result); } catch (e) {
+          ui.importResult = '<b>Could not read that file.</b> It is not one of the app files.';
+          render(); return;
+        }
+        var res = L.importFile(state, inc);
+        if (!res.ok) {
+          ui.importResult = '<b>Could not use that file.</b> ' + esc(res.error || '');
+          render(); return;
+        }
+        state = res.state;
+        myRev = L.newRev();
+        state.rev = myRev;
+        writeRaw(); setSaved();
+        if (!ui.groupId && state.groups.length) { ui.groupId = state.groups[0].id; try { localStorage.setItem(GKEY, ui.groupId); } catch (e2) {} }
+        ui.sessionId = null;
+        var kindName = res.kind === 'qr-attendance-students' ? 'Students file' : (res.kind === 'qr-attendance-records' ? 'Records file' : 'Backup');
+        var a = res.added;
+        var msg = '<b>Imported.</b> ' + kindName + ': ' + a.groups + ' new group(s), ' + a.students + ' new student(s), ' +
+          a.sessions + ' new lecture(s), ' + a.scans + ' new record(s). On this device now: ' + res.totals.groups + ' group(s), ' +
+          res.totals.students + ' students, ' + res.totals.sessions + ' lectures, ' + res.totals.scans + ' records.';
+        if (res.orphans) msg += ' ' + res.orphans + ' record(s) belong to students who are not on this device yet: import the students file too.';
+        ui.importResult = msg;
+        render();
+        toast('Imported. ' + res.totals.students + ' students and ' + res.totals.scans + ' records on this device.', 5000);
+      };
+      fr.readAsText(f.files[0]);
+      return;
+    }
+    if (name === 'open-sync') { ui.tab = 'export'; render(); var sc = $('syncCard'); if (sc && sc.scrollIntoView) { try { sc.scrollIntoView({ block: 'start' }); } catch (e3) {} } return; }
     if (name === 'restore-merge' || name === 'restore-replace') {
       var f = readRestore(); if (!f) return;
       var fr = new FileReader();
@@ -15785,6 +16081,17 @@ srows.push({ cells: [C('(three or more absences)', ST.note)] });
     marksFor: function (code) { var g = curGroup(); return g ? L.marksFor(state, g.id, code) : null; },
     setTypedMark: function (code, key, v) { var g = curGroup(); if (!g) return null; var got = L.setTypedMark(state, g.id, code, key, v); save(); render(); return got; },
     openStudent: function (code) { ui.student = code; ui.tab = 'records'; render(); },
+    exportStudents: function () { return L.exportStudents(state); },
+    exportRecords: function () { return L.exportRecords(state); },
+    importFile: function (obj) {
+      var res = L.importFile(state, obj);
+      if (!res.ok) return res;
+      state = res.state; myRev = L.newRev(); state.rev = myRev; writeRaw(); setSaved();
+      if (!ui.groupId && state.groups.length) { ui.groupId = state.groups[0].id; try { localStorage.setItem(GKEY, ui.groupId); } catch (e) {} }
+      render();
+      return { ok: true, kind: res.kind, added: res.added, totals: res.totals, orphans: res.orphans };
+    },
+    syncBadge: function () { return syncBadge(); },
     studentPage: function (code) { var g = curGroup(); return g ? viewStudent(g, code) : ''; },
     /* decode the QR a card actually prints, to prove the codes still scan */
     qrDecode: function (code) {
